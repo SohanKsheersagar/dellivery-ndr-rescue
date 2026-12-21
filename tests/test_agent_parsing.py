@@ -52,6 +52,7 @@ def test_booking_window():
     assert next_reattempt_date(date(2026, 12, 20)) == date(2026, 12, 21)
 
 
+@pytest.mark.skipif(not (PILOT / "sample_conversations.jsonl").exists(), reason="Private pilot pack absent")
 def test_pilot_parsing():
     failures = []
     with (PILOT / "sample_conversations.jsonl").open(encoding="utf-8") as samples:
