@@ -1,5 +1,7 @@
 """Customer-facing copy, ordered English, Hinglish, Hindi and Tamil."""
-from ..types import Conversation, Language
+from ..brands import policy_for
+from ..types import Conversation, Language, ReasonCode
+from .offers import restricted_offer
 
 _LANGS = (Language.EN, Language.HINGLISH, Language.HI, Language.TA)
 _COPY = {
@@ -159,5 +161,20 @@ _COPY = {
 }
 
 
+_WARM = {
+    "opening": ("Hi there! ", "Namaste! ", "नमस्ते! ", "வணக்கம்! "),
+    "reminder": ("Hello again! ", "Phir se namaste! ", "फिर से नमस्ते! ", "மீண்டும் வணக்கம்! "),
+}
+
+
 def reply(c: Conversation, key: str) -> str:
-    return _COPY[key][_LANGS.index(c.language)]
+    policy = policy_for(c.brand)
+    if c.language not in policy.languages:
+        c.language = policy.languages[0]
+    index = _LANGS.index(c.language)
+    offer = restricted_offer(key, policy.allowed_actions, index, _COPY["handoff"][index])
+    text = offer or _COPY[key][index]
+    tone_key = "opening" if isinstance(key, ReasonCode) else key
+    if policy.tone == "warm" and tone_key in _WARM:
+        return _WARM[tone_key][index] + text
+    return text
