@@ -14,6 +14,7 @@ from .agent.gemini import provider_name
 from .agent.policy import opening, reply
 from .service import TERMINAL
 from .store import event, message
+from .timeline import history
 from .types import Conversation, OutcomeAction
 
 
@@ -78,10 +79,8 @@ def routes(get_desk, password: str, cost: float, usd_inr: float):
     async def detail(chat_id: str):
         desk = get_desk()
         c = find(chat_id)
-        history = [item for other in get_desk().store.chats.values() if (other.tenant, other.awb) == (c.tenant, c.awb)
-                   for item in other.timeline]
         return dict(**summary(c), messages=[asdict(m) for m in c.messages],
-                    timeline=sorted(history, key=lambda item: item["at"]),
+                    timeline=history(desk.store.chats.values(), c),
                     blocked=c.contact in desk.store.blocked)
 
     @router.post("/conversations/{chat_id}/takeover")

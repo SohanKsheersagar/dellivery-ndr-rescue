@@ -47,7 +47,7 @@ async def ingest_new(desk: Desk, key: str):
         except (TmsError, ValueError, KeyError):
             # Leave this NDR unseen until consent can be checked on a later poll.
             continue
-        await desk.start(ndr, key, shipment.opted_out)
+        await desk.start(ndr, key, shipment.opted_out, shipment)
 
 
 async def poll(desk: Desk, key: str):
@@ -141,7 +141,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
             if not ndr or ndr.awb != body.awb:
                 raise HTTPException(404, "NDR not found")
             shipment = await desk.tms.get_shipment(body.awb, key)
-            c = await desk.start(ndr, key, shipment.opted_out)
+            c = await desk.start(ndr, key, shipment.opted_out, shipment)
             messages = [] if c.contact in desk.store.blocked else [{"text": c.messages[0].text}]
             return {"conversation_id": c.id, "messages": messages}
 

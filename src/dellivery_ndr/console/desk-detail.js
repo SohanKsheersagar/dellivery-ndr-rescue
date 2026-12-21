@@ -56,5 +56,6 @@ export function showDetail(chat, busy) {
     event.append(element("time", timestamp(entry.at)));
     return event;
   }));
+  timeline.scrollTop = timeline.scrollHeight;
   if (!chat.timeline.length) timeline.append(element("li", "No events yet."));
 }
