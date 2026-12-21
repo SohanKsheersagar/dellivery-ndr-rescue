@@ -1,0 +1,56 @@
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from pydantic_ai.exceptions import ModelHTTPError
+
+from dellivery_ndr.agent.gemini import Decision
+from dellivery_ndr.eval import paced
+
+
+@pytest.fixture
+def pilot(tmp_path):
+    path = tmp_path / "input.jsonl"
+    path.write_bytes(b"\n".join(paced.PILOT.read_bytes().splitlines()[:3]))
+    return path
+
+
+def progress(folder):
+    return json.loads((folder / "progress.json").read_text())
+
+
+async def test_retry_resume_and_private_output(tmp_path, pilot, monkeypatch):
+    monkeypatch.setattr(paced, "INTERVAL", 0)
+    agent = AsyncMock()
+    result = SimpleNamespace(output=Decision(
+        language="hinglish", intent="reattempt", day_offset=2, slot="morning",
+    ))
+    agent.run.side_effect = [ModelHTTPError(429, "model", {"error": "private body"}), result]
+    await paced.run(agent, pilot, tmp_path)
+    await paced.run(agent, pilot, tmp_path)
+    summary = progress(tmp_path)
+    assert summary["completed"] == 3 and summary["status"] == "complete"
+    assert agent.run.await_count == summary["gemini_requests"] == 2
+    assert summary["provider_errors"] == 1 and summary["gemini_decisions"] == 1
+    raw = (tmp_path / "results.json").read_text()
+    assert "private body" not in raw and "customer_turns" not in raw
+    assert [r["row"] for r in json.loads(raw)["cases"]] == [1, 2, 3]
+
+
+async def test_deadline_survives_restart(tmp_path, pilot, monkeypatch):
+    monkeypatch.setattr(paced, "BUDGET", 0)
+    agent = AsyncMock()
+    await paced.run(agent, pilot, tmp_path)
+    monkeypatch.setattr(paced, "BUDGET", 36000)
+    await paced.run(agent, pilot, tmp_path)
+    assert progress(tmp_path)["status"] == "deadline_reached"
+    agent.run.assert_not_awaited()
+
+
+async def test_blocked_case_remains_pending(tmp_path, pilot):
+    agent = AsyncMock()
+    agent.run.side_effect = ModelHTTPError(403, "model", {})
+    await paced.run(agent, pilot, tmp_path)
+    assert progress(tmp_path)["completed"] == 1
+    assert progress(tmp_path)["status"] == "blocked"
