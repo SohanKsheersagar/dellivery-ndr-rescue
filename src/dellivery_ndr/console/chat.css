@@ -23,6 +23,12 @@ header { display: flex; align-items: center; gap: 13px; background: #174e40; col
 h1, p { margin: 0; }
 h1 { font-size: 1.03rem; }
 header p { color: #d1eade; font-size: .8rem; margin-top: 3px; }
+.voice { background: #fff; border-bottom: 1px solid #d6e2dc; padding: 14px 18px; }
+#voice-status { font-weight: 650; }
+#voice-caption { margin-top: 5px; line-height: 1.46; }
+.voice-actions { display: flex; gap: 8px; margin-top: 9px; }
+button.secondary { color: #174e40; background: #fff; border-color: #a8beb5; }
+button.secondary:hover:not(:disabled) { background: #edf5f1; }
 .history { flex: 1; min-height: 0; overflow: auto; padding: 18px; background-image: radial-gradient(#68857634 1px, transparent 1px); background-size: 17px 17px; }
 .notice { margin: 0 auto 15px; width: fit-content; padding: 8px 12px; background: #fff; color: var(--muted); border-radius: 8px; font-size: .8rem; text-align: center; }
 .bubble { width: fit-content; max-width: 85%; padding: 9px 11px; margin-bottom: 12px; background: #fff; border: 1px solid #d6e2dc; border-radius: 11px 11px 11px 2px; }

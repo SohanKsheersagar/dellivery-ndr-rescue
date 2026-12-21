@@ -1,10 +1,12 @@
 import { api, byId, showMessages, terminal } from "./ui.js";
+import { voiceReminder } from "./voice.js";
 
 const id = location.hash.slice(1);
 const url = /^[A-Za-z0-9_-]{32}$/.test(id) ? "/api/chat/" + id : null;
 const input = byId("text");
 const notice = byId("notice");
 const history = byId("history");
+const voice = voiceReminder(input);
 let chat = null;
 let busy = false;
 let refreshing = false;
@@ -38,7 +40,11 @@ async function refresh() {
     if (version !== startVersion) return;
     chat = result;
     paint();
+    const unavailable = document.hidden || chat.blocked || terminal(chat.phase);
+    voice.sync(unavailable ? null : chat.voice_reminder);
   } catch (error) {
+    if (version !== startVersion) return;
+    voice.sync(null);
     notice.hidden = false;
     if (error.status === 404) {
       missing = true;
@@ -57,6 +63,7 @@ async function send(text) {
   if (!text || !chat || busy || missing) return;
   busy = true;
   version++;
+  voice.sync(null);
   paint();
   byId("send-error").hidden = true;
   try {
@@ -82,6 +89,11 @@ byId("stop").addEventListener("click", () => send("STOP"));
 if (url) {
   refresh();
   setInterval(() => { if (!document.hidden && !busy) refresh(); }, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) voice.sync(null);
+    else if (!busy) refresh();
+  });
+  window.addEventListener("pagehide", () => voice.sync(null));
 } else {
   notice.textContent = "Open the conversation link from Dellivery to use this chat.";
 }

@@ -14,6 +14,15 @@
       <span class="mark" aria-hidden="true">d.</span>
       <div><h1>Dellivery</h1><p>Delivery support</p></div>
     </header>
+    <section class="voice" id="voice" aria-label="Voice reminder" hidden>
+      <p id="voice-status" role="status"></p>
+      <p id="voice-caption" hidden></p>
+      <div class="voice-actions">
+        <button id="voice-answer" type="button">Answer</button>
+        <button id="voice-decline" class="secondary" type="button">Decline</button>
+        <button id="voice-end" class="secondary" type="button" hidden>Hang up</button>
+      </div>
+    </section>
     <div class="history" id="history">
       <p class="notice" id="notice" role="status">Opening conversation…</p>
       <div id="transcript" role="log" aria-label="Conversation messages"></div>
