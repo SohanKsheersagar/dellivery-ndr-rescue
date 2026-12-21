@@ -1,57 +1,136 @@
 # Dellivery NDR Rescue
 
-Forward-deployed-engineer build for Dellivery: an AI agent that reaches customers
-whose cash-on-delivery shipment failed (an NDR) over a WhatsApp-style chat, in
-their language, fixes what can be fixed, and writes the outcome back to the TMS.
+A single-worker FastAPI pilot with a live operations desk, private web chat,
+SQLite history and idempotent TMS write-back. See the [discovery note](docs/discovery.md)
+for pilot scope, targets and rollout risks.
 
-See [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) for the full spec and the
-evaluation checklist, and [docs/discovery.md](docs/discovery.md) for the
-discovery note.
+## Run locally
 
-## Quick start
+Use Python 3.11+ from the repo root. The following starts a sandbox evaluation
+instance with polling off. Keep this terminal open.
 
-```bash
-pip install -r requirements.txt
-cp .env.example .env
-
-# Mint a TMS sandbox key and put it in .env as TMS_API_KEY
-curl -X POST "$TMS_BASE_URL/v1/sandbox/tenants" -H 'Content-Type: application/json' -d '{"name":"fde-pilot"}'
-
-python -m dellivery_ndr.main        # start the API + ops console
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+cp -n .env.example .env
+export OPS_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+echo "$OPS_PASSWORD"
+export EVAL_HOOKS=1
+dellivery-ndr
 ```
 
-The service listens on `$PORT` (8080 by default).
+Open [the desk](http://localhost:8080/) and sign in with username `desk` and
+the password printed above. The password protects operator APIs. A blank
+password disables operator access. The app loads `.env` from the working directory. Exported values take precedence.
 
-| Endpoint | Purpose |
+For a fresh tenant and a single synthetic chat, run this in another terminal
+with the same virtual environment activated. Keep the key and chat URL private.
+
+```sh
+python - <<'PY'
+import httpx, secrets
+base = "https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/"
+def create(path, data, key=None):
+    headers = {"Idempotency-Key": secrets.token_hex(16)}
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    return httpx.post(base + path, json=data, headers=headers).raise_for_status().json()
+
+key = create("tenants", {"name": "desk-pilot"})["api_key"]
+ndr = create("ndr", {"reason_code": "COD_NOT_READY", "language": "en",
+                     "customer_name": "Pilot Test"}, key)
+root = "http://localhost:8080"
+chat = httpx.post(root + "/api/eval/conversations", timeout=60,
+                  json={"awb": ndr["awb"], "tms_api_key": key}).raise_for_status().json()
+print(root + "/chat#" + chat["conversation_id"])
+PY
+```
+
+Try “Can I pay online?” and confirm. Check the timeline and rescue count.
+A new STOP message suppresses further outreach across shipments for that
+contact within its tenant. The desk can take over, send reviewed localized
+responses, retry an unconfirmed write or return control to the agent.
+
+## Gemini agent
+
+Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in the private
+`.env` and restart. No key selects the offline baseline. A configured key
+enables Pydantic AI with a typed decision for intent, language, day and slot.
+Check the ops timeline for Gemini decisions. Timeouts, quota exhaustion and
+invalid model outputs transfer the conversation to ops without authorizing a write.
+
+The agent sees a vocabulary-filtered message, failure reason, language, weekday
+and pending state. No raw transcript, customer record, AWB or TMS credentials
+are included. Address details, STOP and explicit confirmations stay local.
+Unknown words are masked, so uncommon phrasing may need clarification. Use
+synthetic data on the free tier. Keep production data out until privacy review.
+Approved multilingual replies keep commercial promises and write status under
+application control. The model has no write tools.
+
+The TMS client retries transient errors up to five attempts with exponential
+backoff and equal jitter, honors 429 Retry-After and reuses the same write key.
+Unconfirmed writes are visible for ops review. STOP suppresses locally even if
+the TMS is down and the timer retries that write.
+
+## Deployment
+
+Set `TMS_API_KEY` to poll all open events for a pilot tenant. The initial
+2,000-row sandbox import needs at least two rate windows. Browser chat is the
+customer channel. A private chat link can be opened from the desk. The app
+does not deliver WhatsApp notifications or distribute links externally.
+
+Fill in `.env` from the example with an ops password and the desired TMS key.
+Keep eval hooks off outside the sandbox. Use a TLS reverse proxy, redact
+request paths and bodies, and mount private persistent storage. The DB contains
+customer transcripts and addresses. Only one process should own it.
+The default tenant key is read from the environment. Extra eval keys live in
+memory and must be supplied via the start hook again after restart.
+
+```sh
+docker build -t dellivery-ndr .
+docker run --rm --env-file .env -p 127.0.0.1:8080:8080 -v ndr-data:/data dellivery-ndr
+```
+
+| Route | Behavior |
 | --- | --- |
-| `GET /` | Ops console (single page) |
-| `GET /api/conversations` | Conversation list with filters |
-| `GET /api/conversations/{id}` | Conversation + shipment timeline |
-| `POST /api/conversations/{id}/takeover` | Human takeover |
-| `GET /api/metrics` | Contacted, resolved, rescued %, time to resolve |
-| `POST /api/eval/conversations` | Eval hook: start a conversation for an AWB |
-| `POST /api/eval/conversations/{id}/messages` | Eval hook: deliver a customer message |
-| `POST /api/webhooks/tms` | TMS `ndr.created` webhook receiver |
+| `POST /api/eval/conversations` | Accepts `awb` and `tms_api_key`, returns `conversation_id` and `messages` |
+| `POST /api/eval/conversations/{id}/messages` | Accepts `text`, waits for TMS actions, returns `messages` |
+| `GET /api/conversations` | Operator queue with client-side filters |
+| `GET /api/conversations/{id}` | Transcript and shipment timeline |
+| `POST /api/conversations/{id}/takeover` | Pause automation or send a reviewed command |
+| `GET /api/metrics` | Contacted, resolved, rescue proxy, median minutes and estimated cost |
 
-## Tests
+## Validation and limits
 
-```bash
-pytest                      # unit + integration tests
-python -m dellivery_ndr.eval.run   # eval harness over the 300 sample conversations
+```sh
+python -m pytest -q
+python -m dellivery_ndr.eval.run
+# Opt-in Gemini API calls against a limited replay with simulated TMS writes
+python -m dellivery_ndr.eval.run --live --limit 5
 ```
 
-## Layout
+For a paced live run, use `python -m dellivery_ndr.eval.paced` from the repo
+root on macOS or Linux. This requires the Gemini key. It allows one request
+start per minute, backs off on provider errors and stops after all 300 cases
+or ten hours. It writes `eval-results/progress.json` and per-case outcomes
+in `eval-results/results.json` after each case, without message content.
+Times are UTC. If interrupted, rerun the same command to resume within the
+original deadline. Archive the results directory before starting a new run.
+Daily provider quotas may still prevent completion.
 
-```
-src/dellivery_ndr/
-  config.py         env-driven configuration
-  types.py          domain types
-  pii.py            PII masking (nothing sensitive reaches an LLM or a log)
-  tms/              TMS client: rate limit, retries, idempotent writes
-  agent/            conversation agent: policy, parsing, reply templates
-  store/            conversation + timeline store
-  server/           HTTP API and eval hooks
-  console/          ops console UI
-  eval/             eval harness over the sample conversations
-```
+The replay uses all 300 samples, a fixed Monday IST reference, simulated
+writes and a serviceable lookup for well-formed PINs. It checks action,
+date, slot, address, reminder and suppression behavior. STOP stays silent
+per the project rules, even though the sample asks for an acknowledgment.
+These examples informed development. They are not a blind accuracy estimate.
 
+The default replay always uses local character n-grams and rules, even with
+a configured key. Live replay reports model calls and stops on a provider failure. Unexpected phrasing may still produce
+a wrong proposal. Confirmation is required before changing a shipment.
+
+A rescue counts a confirmed address, slot or prepaid change divided by opened
+chats. Resolution time runs from chat creation to closure. Set
+`CONTACT_COST_INR` to estimate cost per rescue from contacted volume.
+A zero setting means unknown. Verify final delivery, RTO and true costs from
+courier and finance records before claiming the four-week targets.
