@@ -3,6 +3,8 @@ from datetime import date, datetime
 import re
 from zoneinfo import ZoneInfo
 
+from ..brands import policy_for
+from ..store import event
 from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
 from .address import find_pincode, parse_address
 from .dates import parse_slot, reattempt_date, requested_date
@@ -22,6 +24,9 @@ _NO = re.compile(r"no(?: thanks)?|nope|nahin?|nahi ji|नहीं|नही|இ
 
 def opening(c: Conversation) -> str:
     c.phase = "collecting"
+    if not policy_for(c.brand).allowed_actions - {Action.OPT_OUT}:
+        c.takeover = True
+        event(c, "Brand requires ops handling")
     return reply(c, c.reason)
 
 
@@ -68,6 +73,12 @@ def _reset(c: Conversation, intent: str) -> str:
     c.slots["intent"] = intent
     c.phase = "closed" if intent == "close_politely" else "collecting"
     return reply(c, "clarify" if intent == "redirect" else intent)
+
+
+def _restricted(c: Conversation, action: str) -> str:
+    c.takeover = True
+    event(c, f"Brand disallows {action} · assigned to ops")
+    return _reset(c, "handoff")
 
 
 def _today(c: Conversation) -> date:
@@ -121,6 +132,8 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
         return ""
     normalized = _normalize(text)
     if _YES.fullmatch(normalized):
+        if c.pending and not policy_for(c.brand).allows(c.pending.action):
+            return _restricted(c, c.pending.action)
         if c.phase == "confirming" and c.pending:
             c.phase = "ready"
             return ""
@@ -160,6 +173,8 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
         else:
             return _reset(c, intent)
 
+    if not policy_for(c.brand).allows(intent):
+        return _restricted(c, intent)
     c.phase = "collecting"
     c.slots["intent"] = intent
     if not c.pending or c.pending.action != intent:

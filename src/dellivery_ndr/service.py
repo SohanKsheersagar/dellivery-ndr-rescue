@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from .agent.language import detect_language
 from .agent.policy import handle_turn, is_stop, opening, reply
+from .brands import policy_for
 from .store import Store, contact_id, event, message, now, tenant
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
@@ -105,6 +106,12 @@ class Desk:
 
     async def commit(self, c: Conversation) -> str:
         silent = c.phase == "opted_out"
+        if not policy_for(c.brand).allows(c.pending.action):
+            # A previous write may have succeeded. Preserve it for reconciliation.
+            c.takeover = True
+            event(c, f"Brand blocked {c.pending.action} retry · review required")
+            self.store.save(c)
+            return ""
         try:
             result = await write(self.tms, c, self.keys[c.tenant])
             if result is None:
