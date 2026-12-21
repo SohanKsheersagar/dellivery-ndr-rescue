@@ -29,3 +29,28 @@ async def test_safety_precedes_masking_and_clears_pending_return(text, language,
         assert not desk.tms.method_calls
     finally:
         desk.store.db.close()
+
+
+@pytest.mark.parametrize(("text", "language"), [
+    ("இன்று மேட்ச் யார் ஜெயித்தார்?", "ta"),
+    ("Tomorrow Zedwick?", "en"),
+    ("आज किसने प्रतियोगिता जीती?", "hi"),
+])
+async def test_fragment_left_after_masking_cannot_reschedule(text, language):
+    desk = Desk(Store(":memory:"), AsyncMock(spec=Tms), agent=AsyncMock())
+    c = Conversation("test", "test", phase="confirming", pending=Outcome(OutcomeAction.REATTEMPT))
+    try:
+        assert await desk.receive(c, text) == reply(c, "clarify")
+        assert c.language == language and c.slots["intent"] == "redirect"
+        assert c.pending is None
+        desk.agent.run.assert_not_awaited()
+        assert not desk.tms.method_calls
+    finally:
+        desk.store.db.close()
+
+
+def test_intact_slot_and_tamil_order_words_survive_masking():
+    from dellivery_ndr.agent.privacy import public_message
+
+    assert public_message("நாளை") == "நாளை"
+    assert public_message("இந்த ஆர்டர் ரத்து செய்யுங்கள்") == "இந்த ஆர்டர் ரத்து செய்யுங்கள்"
