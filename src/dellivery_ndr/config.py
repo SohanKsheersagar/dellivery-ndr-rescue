@@ -67,4 +67,3 @@ config = Config(agent=AgentConfig(
     gemini_api_key=_env("GEMINI_API_KEY", ""),
     gemini_model=_env("GEMINI_MODEL", AgentConfig.gemini_model),
 ))
-

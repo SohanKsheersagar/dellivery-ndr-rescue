@@ -41,4 +41,3 @@ async def with_retry(
             on_retry(attempt, wait, type(last).__name__)
         await asyncio.sleep(wait)
     raise last  # type: ignore[misc]
-

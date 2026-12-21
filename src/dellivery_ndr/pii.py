@@ -49,4 +49,3 @@ def mask_dict(data: dict) -> dict:
         else:
             out[key] = value
     return out
-
