@@ -27,3 +27,5 @@ graphify-out/
 .idea/
 .vscode/
 
+*.sqlite3*
+/eval-results/

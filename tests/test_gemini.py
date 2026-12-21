@@ -1,0 +1,77 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from pydantic import ValidationError
+
+from dellivery_ndr.agent.gemini import Decision
+from dellivery_ndr.agent.policy import handle_turn
+from dellivery_ndr.agent import policy
+from dellivery_ndr.service import Desk
+from dellivery_ndr.store import Store
+from dellivery_ndr.tms.endpoints import Tms
+from dellivery_ndr.types import Conversation, Message, NdrEvent, Outcome, OutcomeAction
+
+
+def model(**fields):
+    values = dict(language="hinglish", intent="prepaid", day_offset=None, slot=None)
+    result = SimpleNamespace(output=Decision(**(values | fields)))
+    return SimpleNamespace(run=AsyncMock(return_value=result))
+
+
+async def test_semantic_turn_and_local_confirmation(monkeypatch):
+    monkeypatch.setattr(policy, "intent_for", lambda _: pytest.fail("Used offline classifier"))
+    agent = model()
+    tms = AsyncMock(spec=Tms)
+    tms.set_prepaid.return_value = (None, False)
+    desk = Desk(Store(":memory:"), tms, agent=agent)
+    c = await desk.start(NdrEvent("1234", "AWB_SECRET"), "key")
+    c.messages.append(Message("customer", "private transcript", "now"))
+    await desk.receive(c, "Bhai mummy ghar pe hongi but unke paas cash nahi hoga kuch aur option hai?")
+    prompt = agent.run.await_args.args[0]
+    assert "AWB_SECRET" not in prompt and "private transcript" not in prompt
+    assert c.language == "hinglish" and c.phase == "confirming"
+    assert not tms.method_calls
+    await desk.receive(c, "haan")
+    agent.run.assert_awaited_once()
+    tms.set_prepaid.assert_awaited_once_with("AWB_SECRET", "key")
+    desk.store.db.close()
+
+
+async def test_private_details_never_reach_provider():
+    agent = model()
+    for text in ("STOP", "Call me at +91 90000 11111", "Flat 7, Elm St, near Library, 411001"):
+        await handle_turn(agent, Conversation("id", "awb"), text)
+    agent.run.assert_not_awaited()
+    c = Conversation("id", "awb", slots={"city": "Sometown"})
+    await handle_turn(agent, c, "My name is Zedwick and I prefer prepaid")
+    prompt = agent.run.await_args.args[0].casefold()
+    assert "zedwick" not in prompt and "sometown" not in prompt
+
+
+@pytest.mark.parametrize("offset", [-1, 4, 6, 99999999999])
+async def test_model_cannot_book_invalid_date(offset):
+    c = Conversation("id", "awb", slots={"today": "2026-12-21"})
+    agent = model(intent="reattempt", day_offset=offset, slot="morning")
+    await handle_turn(agent, c, "Please come back later")
+    assert c.phase == "collecting" and not c.pending.date
+
+
+async def test_model_failure_cancels_pending_confirmation():
+    agent = model()
+    agent.run.side_effect = TimeoutError
+    c = Conversation("id", "awb", phase="confirming", pending=Outcome(OutcomeAction.RTO))
+    assert await handle_turn(agent, c, "Actually please wait")
+    assert c.takeover and c.pending is None and c.phase != "ready"
+
+
+def test_model_cannot_authorize_writes_or_supply_unsafe_copy():
+    with pytest.raises(ValidationError):
+        model(intent="confirm", reply="Free delivery")
+
+
+def test_docker_literal_quotes(monkeypatch):
+    from dellivery_ndr.config import _gemini_env
+
+    monkeypatch.setenv("GEMINI_MODEL", '"gemini-3.5-flash-lite"')
+    assert _gemini_env("GEMINI_MODEL", "") == "gemini-3.5-flash-lite"

@@ -8,6 +8,12 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from dotenv import load_dotenv
+
+load_dotenv(".env", interpolate=False)
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
+
 
 def _bool(name: str, default: bool) -> bool:
     raw = os.getenv(name)
@@ -27,28 +33,33 @@ class TmsConfig:
 
 @dataclass(frozen=True)
 class AgentConfig:
-    # The TMS accepts re-attempt dates from today to 3 days ahead (IST), no Sunday.
-    reattempt_window_days: int = 3
+    gemini_api_key: str = field(default="", repr=False)
+    gemini_model: str = "gemini-3.5-flash-lite"
     # One reminder, then hand to ops. The client was explicit: do not spam.
     reminder_delay_s: int = int(os.getenv("REMINDER_DELAY_S", "1800"))
 
 
 @dataclass(frozen=True)
-class LlmConfig:
-    api_key: str = os.getenv("OPENAI_API_KEY", "") or os.getenv("LLM_API_KEY", "")
-    model: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
-    base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
-    enabled: bool = field(default_factory=lambda: bool(os.getenv("OPENAI_API_KEY")))
-
-
-@dataclass(frozen=True)
 class Config:
     port: int = int(os.getenv("PORT", "8080"))
-    eval_hooks: bool = field(default_factory=lambda: _bool("EVAL_HOOKS", True))
+    eval_hooks: bool = field(default_factory=lambda: _bool("EVAL_HOOKS", False))
     tms: TmsConfig = field(default_factory=TmsConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
-    llm: LlmConfig = field(default_factory=LlmConfig)
+    ops_password: str = os.getenv("OPS_PASSWORD", "")
+    database: str = os.getenv("DATABASE_PATH", "ndr.sqlite3")
+    contact_cost: float = float(os.getenv("CONTACT_COST_INR", "0"))
 
 
-config = Config()
+def _gemini_env(name: str, default: str) -> str:
+    # Docker --env-file retains surrounding quotes that python-dotenv removes.
+    value = os.getenv(name, default).strip()
+    if len(value) >= 2 and value[0] in {"'", '"'} and value[-1] == value[0]:
+        return value[1:-1]
+    return value
+
+
+config = Config(agent=AgentConfig(
+    gemini_api_key=_gemini_env("GEMINI_API_KEY", ""),
+    gemini_model=_gemini_env("GEMINI_MODEL", AgentConfig.gemini_model),
+))
 
