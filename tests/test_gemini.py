@@ -75,3 +75,17 @@ def test_docker_literal_quotes(monkeypatch):
 
     monkeypatch.setenv("GEMINI_MODEL", '"gemini-3.5-flash-lite"')
     assert _env("GEMINI_MODEL", "") == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.parametrize("question", ["ஆன்லைனில் செலுத்தலாமா?", "ஆன்லைனில் கட்டலாமா?"])
+async def test_tamil_payment_question_reaches_model_without_private_data(question):
+    import json
+    agent = model(language="ta")
+    c = Conversation("id", "awb", language="ta")
+    answer = await handle_turn(agent, c, question)
+    prompt = json.loads(agent.run.await_args.args[0])
+    assert prompt["message"] == question.rstrip("?")
+    assert "ஆம்" in answer and c.phase == "confirming"
+    private = model()
+    await handle_turn(private, Conversation("id", "awb"), question + " 9000011111")
+    private.run.assert_not_awaited()
