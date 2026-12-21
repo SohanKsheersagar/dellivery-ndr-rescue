@@ -47,6 +47,7 @@ async def test_live_limit_survives_restart_and_cache_hit(monkeypatch):
         with pytest.raises(bedrock.AgentRunError, match="limit"):
             await resumed.run("another", timeout=1)
         assert resumed.usage() == dict(attempts=1, limit=1, reported_tokens=230)
+        assert resumed.estimated_usd() == pytest.approx((210 * 0.18 + 20 * 1.41) / 1e6)
         assert "masked" not in "".join(db.iterdump())
     db.close()
 
@@ -69,4 +70,27 @@ async def test_live_failure_hands_off_without_write(status):
         assert c.takeover and not desk.tms.method_calls
         assert "private" not in str(c.timeline)
         assert agent.usage()["attempts"] == 1
+        assert agent.estimated_usd() is None
     store.db.close()
+
+
+def test_metrics_show_inference_only_until_all_in_cost_is_set(tmp_path):
+    from fastapi.testclient import TestClient
+    from dellivery_ndr.config import Config, AgentConfig, TmsConfig
+    from dellivery_ndr.main import create_app
+    from dellivery_ndr.types import Conversation, Message, Outcome, OutcomeAction
+
+    for cost, expected in [(0, 0.004158), (2.5, 5.0)]:
+        cfg = Config(agent=AgentConfig(bedrock_token="unused"), database=":memory:",
+                     tms=TmsConfig(default_key=""), contact_cost=cost, usd_inr=90, ops_password="demo")
+        with TestClient(create_app(cfg)) as client:
+            store = client.app.state.desk.store
+            client.portal.call(store.db.execute, "INSERT INTO bedrock_calls(tokens,output_tokens) VALUES(120,20)")
+            for i in range(2):
+                c = Conversation(str(i), str(i), messages=[Message("agent", "Hello", "now")])
+                if i:
+                    c.outcome = Outcome(OutcomeAction.REATTEMPT)
+                client.portal.call(store.save, c)
+            data = client.get("/api/metrics", auth=("desk", "demo")).json()
+            assert data["cost_per_rescue"] == pytest.approx(expected)
+            assert bool(data.get("inference_only")) == (not cost)

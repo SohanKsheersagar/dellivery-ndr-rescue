@@ -49,6 +49,7 @@ class Config:
     agent: AgentConfig = field(default_factory=AgentConfig)
     ops_password: str = os.getenv("OPS_PASSWORD", "")
     database: str = os.getenv("DATABASE_PATH", "ndr.sqlite3")
+    usd_inr: float = float(os.getenv("USD_INR", "90"))
     contact_cost: float = float(os.getenv("CONTACT_COST_INR", "0"))
 
 

@@ -72,7 +72,9 @@ function renderMetrics(metrics) {
   byId("rescued").textContent = `${metrics.rescued} ${noun} rescued`;
   const minutes = metrics.median_minutes;
   byId("median_minutes").textContent = minutes == null ? "—" : minutes < 1 ? "<1 min" : minutes + " min";
-  byId("cost_per_rescue").textContent = metrics.cost_per_rescue == null ? "—" : "₹" + metrics.cost_per_rescue.toFixed(2);
+  const cost = metrics.cost_per_rescue;
+  byId("cost_per_rescue").textContent = cost == null ? "—" : cost < 0.01 ? "<₹0.01" : "₹" + cost.toFixed(2);
+  byId("cost-basis").textContent = metrics.inference_only ? "Bedrock estimate only" : "Estimated contact cost";
 }
 
 function connection(text, state) {
