@@ -19,6 +19,8 @@ day_offset: integer or null. slot: morning|afternoon|evening|null."""
 
 
 LIVE_LIMIT = 110
+# Mumbai standard on-demand USD per million tokens. See README for assumptions.
+INPUT, OUTPUT = 0.18, 1.41
 
 
 def cache_key(prompt):
@@ -46,6 +48,18 @@ class LiveBedrock:
         self.db = db
         db.execute("""CREATE TABLE IF NOT EXISTS bedrock_calls (
             digest TEXT, decision TEXT, tokens INTEGER)""")
+
+        if not any(col[1] == "output_tokens" for col in db.execute("PRAGMA table_info(bedrock_calls)")):
+            db.execute("ALTER TABLE bedrock_calls ADD COLUMN output_tokens INTEGER")
+
+    def estimated_usd(self):
+        # Legacy rows only have totals. Return unknown instead of guessing the split.
+        total, generated, missing = self.db.execute(
+            "SELECT sum(tokens), sum(output_tokens), count(*) - count(output_tokens) FROM bedrock_calls"
+        ).fetchone()
+        if missing or total is None:
+            return None
+        return ((total - generated) * INPUT + generated * OUTPUT) / 1e6
 
     def usage(self):
         attempts, tokens = self.db.execute(
@@ -75,14 +89,15 @@ class LiveBedrock:
             data = response.json()
             decision = parse(data)
             usage = data["usage"]
-            tokens = usage["prompt_tokens"] + usage["completion_tokens"]
-            if type(tokens) is not int or not 0 <= tokens <= 100000:
+            counts = usage["prompt_tokens"], usage["completion_tokens"]
+            if any(type(n) is not int or not 0 <= n <= 100000 for n in counts):
                 raise ValueError
+            tokens = sum(counts)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise AgentRunError("Invalid Bedrock response") from None
         with self.db:
-            self.db.execute("UPDATE bedrock_calls SET decision=?, tokens=? WHERE rowid=?",
-                            (decision.model_dump_json(), tokens, row.lastrowid))
+            self.db.execute("UPDATE bedrock_calls SET decision=?, tokens=?, output_tokens=? WHERE rowid=?",
+                            (decision.model_dump_json(), tokens, counts[1], row.lastrowid))
         return SimpleNamespace(output=decision)
 
 

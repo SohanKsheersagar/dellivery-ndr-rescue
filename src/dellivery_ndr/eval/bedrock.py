@@ -12,14 +12,13 @@ from types import SimpleNamespace
 
 import httpx
 
-from ..agent.bedrock import MAX_TOKENS, MODEL, REGION, URL, cache_key, parse, request_body
+from ..agent.bedrock import INPUT, OUTPUT, MAX_TOKENS, MODEL, REGION, URL, cache_key, parse, request_body
 from ..agent.gemini import Decision
 from .paced import save
 from .run import PILOT, replay
 
 OUT = Path("eval-results/bedrock")
 # Standard Qwen3 Next Mumbai USD per million tokens. Reserve far more than the bounded prompt.
-INPUT, OUTPUT = 0.168, 1.44
 MAX_REQUESTS = 110
 RESERVE = (8192 * INPUT + MAX_TOKENS * OUTPUT) / 1_000_000
 

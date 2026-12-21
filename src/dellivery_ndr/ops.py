@@ -42,7 +42,7 @@ def metrics(chats, cost: float):
                 cost_per_rescue=round(cost * len(reached) / rescued, 2) if rescued and cost else None)
 
 
-def routes(get_desk, password: str, cost: float):
+def routes(get_desk, password: str, cost: float, usd_inr: float):
     def auth(credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
         valid = password and secrets.compare_digest(credentials.password.encode(), password.encode())
         if credentials.username != "desk" or not valid:
@@ -63,6 +63,10 @@ def routes(get_desk, password: str, cost: float):
         result["provider"] = provider_name(desk.agent) if desk.agent else "Offline"
         if isinstance(desk.agent, LiveBedrock):
             result["usage"] = desk.agent.usage()
+            usd = desk.agent.estimated_usd()
+            if not cost and usd is not None and result["rescued"]:
+                result["cost_per_rescue"] = round(usd * usd_inr / result["rescued"], 6)
+                result["inference_only"] = True
         return result
 
     @router.get("/conversations")
