@@ -22,6 +22,7 @@ from .store import Store, tenant
 from .tms.client import TmsClient
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
+from .voice import voice_reminder
 
 STATIC = Path(__file__).with_name("console")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -122,8 +123,9 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     @app.get("/api/chat/{id}")
     async def history(id: str):
         c = find(id)
+        blocked = c.contact in app.state.desk.store.blocked
         return dict(messages=[asdict(m) for m in c.messages], phase=c.phase,
-                    blocked=c.contact in app.state.desk.store.blocked)
+                    blocked=blocked, voice_reminder=voice_reminder(c, blocked))
 
     @app.post("/api/chat/{id}/messages")
     async def send(id: str, turn: Turn):
