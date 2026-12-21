@@ -73,6 +73,8 @@ async def replay(sample, agent):
         return {
             "language": sample["language"], "expected": expected, "actual": actual,
             "passed": matches(c, tms, sample["gold"]),
+            "reply_language": c.language if sample["customer_turns"] and c.messages[-1].role == "agent" else None,
+            "write": c.outcome.action if c.performed else None,
             "decisions": sum(e.startswith("Gemini ·") for e in events),
             "failure": failure,
         }

@@ -116,7 +116,12 @@ start per minute, backs off on provider errors and stops after all 300 cases
 or ten hours. It writes `eval-results/progress.json` and per-case outcomes
 in `eval-results/results.json` after each case, without message content.
 Times are UTC. If interrupted, rerun the same command to resume within the
-original deadline. Archive the results directory before starting a new run.
+original deadline. Use a new folder to compare a second run without changing the baseline, e.g.
+`python -m dellivery_ndr.eval.paced --output eval-results/v2`. The same
+folder resumes the same run. Progress reports language differences separately
+from outcome accuracy. Case records distinguish proposed actions from actual
+simulated writes. Provider retries use jittered exponential backoff and honor
+Retry-After when available.
 Daily provider quotas may still prevent completion.
 
 The replay uses all 300 samples, a fixed Monday IST reference, simulated

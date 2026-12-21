@@ -35,7 +35,10 @@ async def test_retry_resume_and_private_output(tmp_path, pilot, monkeypatch):
     assert summary["provider_errors"] == 1 and summary["gemini_decisions"] == 1
     raw = (tmp_path / "results.json").read_text()
     assert "private body" not in raw and "customer_turns" not in raw
-    assert [r["row"] for r in json.loads(raw)["cases"]] == [1, 2, 3]
+    cases = json.loads(raw)["cases"]
+    assert [r["row"] for r in cases] == [1, 2, 3]
+    assert cases[1]["write"] == "reattempt" and cases[1]["reply_language"] == "hinglish"
+    assert cases[2]["write"] is None and cases[2]["reply_language"] is None
 
 
 async def test_deadline_survives_restart(tmp_path, pilot, monkeypatch):

@@ -97,6 +97,9 @@ async def run(agent, pilot=PILOT, output=OUTPUT):
             "completed": len(cases), "total": len(samples), "passed": passed,
             "accuracy_pct": round(100 * passed / len(cases), 2) if cases else None,
             "failed_rows": [r["row"] for r in cases if not r["passed"]],
+            "language_mismatch_rows": [
+                r["row"] for r in cases if r.get("reply_language") and r["reply_language"] != r["language"]
+            ],
             "by_action": dict(Counter(r["expected"] for r in cases)),
             "gemini_requests": state["requests"], "gemini_decisions": sum(r["decisions"] for r in cases),
             "provider_errors": len(state["errors"]),
