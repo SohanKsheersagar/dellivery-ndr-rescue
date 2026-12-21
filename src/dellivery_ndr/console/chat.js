@@ -1,0 +1,87 @@
+import { api, byId, showMessages, terminal } from "./ui.js";
+
+const id = location.hash.slice(1);
+const url = /^[A-Za-z0-9_-]{32}$/.test(id) ? "/api/chat/" + id : null;
+const input = byId("text");
+const notice = byId("notice");
+const history = byId("history");
+let chat = null;
+let busy = false;
+let refreshing = false;
+let missing = !url;
+let version = 0;
+
+function paint() {
+  const blocked = chat?.blocked || chat?.phase === "opted_out";
+  const closed = chat && terminal(chat.phase);
+  byId("composer").hidden = !chat || missing || blocked || closed;
+  byId("stop").hidden = !closed || blocked;
+  byId("hint").hidden = !chat || blocked || missing;
+  input.disabled = busy;
+  byId("send").disabled = busy;
+  byId("stop").disabled = busy;
+  if (!chat) return;
+  const atBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 40;
+  showMessages(byId("transcript"), chat.messages, true);
+  if (atBottom) history.scrollTop = history.scrollHeight;
+  notice.hidden = !blocked && !closed;
+  if (blocked) notice.textContent = "You’ve opted out of delivery chat messages.";
+  else if (closed) notice.textContent = "This conversation has ended.";
+}
+
+async function refresh() {
+  if (refreshing || missing) return;
+  refreshing = true;
+  const startVersion = version;
+  try {
+    const result = await api(url);
+    if (version !== startVersion) return;
+    chat = result;
+    paint();
+  } catch (error) {
+    notice.hidden = false;
+    if (error.status === 404) {
+      missing = true;
+      paint();
+      notice.hidden = false;
+      notice.textContent = "This conversation link is unavailable.";
+    } else {
+      notice.textContent = "Connection interrupted. Reconnecting…";
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+async function send(text) {
+  if (!text || !chat || busy || missing) return;
+  busy = true;
+  version++;
+  paint();
+  byId("send-error").hidden = true;
+  try {
+    await api(url + "/messages", { text });
+    input.value = "";
+  } catch (error) {
+    byId("send-error").textContent = error.status ? error.message : "Connection interrupted. Check your chat before sending again.";
+    byId("send-error").hidden = false;
+  } finally {
+    version++;
+    busy = false;
+    paint();
+    await refresh();
+    if (!byId("composer").hidden) input.focus({ preventScroll: true });
+  }
+}
+
+byId("composer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  send(input.value.trim());
+});
+byId("stop").addEventListener("click", () => send("STOP"));
+if (url) {
+  refresh();
+  setInterval(() => { if (!document.hidden && !busy) refresh(); }, 3000);
+} else {
+  notice.textContent = "Open the conversation link from Dellivery to use this chat.";
+}

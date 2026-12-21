@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Rescue desk · Dellivery</title>
+  <link rel="stylesheet" href="/static/desk.css">
+  <link rel="stylesheet" href="/static/detail.css">
+  <script type="module" src="/static/desk.js"></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Workspace">
+    <a class="brand" href="/" aria-label="Dellivery home"><span class="brand-mark" aria-hidden="true">d.</span>Dellivery</a>
+    <a class="active-nav" href="#queue" aria-current="page"><span aria-hidden="true">↳</span> Rescue desk</a>
+    <div class="sidebar-footer"><span class="avatar" aria-hidden="true">ND</span><div><strong>NDR desk</strong><small>Operations</small></div></div>
+  </aside>
+  <main>
+    <header class="page-header">
+      <div><p class="eyebrow">LAST-MILE OPERATIONS</p><h1>Rescue desk</h1><p class="subtle">Track failed deliveries and help customers get their orders.</p></div>
+      <div class="header-actions"><span class="connection" id="connection" role="status">Connecting</span><button type="button" id="refresh">Refresh</button></div>
+    </header>
+    <section class="metrics" aria-label="Pilot metrics">
+      <article><div><strong>Contacted</strong><span aria-hidden="true">↗</span></div><b id="contacted">—</b><p>Conversations started</p></article>
+      <article><div><strong>Resolved</strong><span aria-hidden="true">✓</span></div><b id="resolved">—</b><p>Outcomes recorded</p></article>
+      <article><div><strong>Rescue rate</strong><span aria-hidden="true">↗</span></div><b id="rescued_pct">—</b><p id="rescued">Shipments rescued</p></article>
+      <article><div><strong>Median resolution</strong><span aria-hidden="true">◷</span></div><b id="median_minutes">—</b><p>From first contact</p></article>
+      <article><div><strong>Cost per rescue</strong><span aria-hidden="true">₹</span></div><b id="cost_per_rescue">—</b><p>Estimated contact cost</p></article>
+    </section>
+    <div class="workspace">
+      <section class="panel queue" id="queue" aria-labelledby="queue-title">
+        <header class="panel-heading"><div><h2 id="queue-title">Conversations</h2><p class="subtle" id="queue-count">Loading conversations…</p></div></header>
+        <div class="filters">
+          <input type="search" id="search" aria-label="Search by AWB or brand" placeholder="Search AWB or brand">
+          <select id="status" aria-label="Conversation status">
+            <option value="">All statuses</option><option value="active">Active</option><option value="takeover">With ops</option>
+            <option value="ready">TMS pending</option><option value="done">Resolved</option>
+            <option value="closed">Closed</option><option value="opted_out">Opted out</option>
+          </select>
+          <select id="language" aria-label="Conversation language">
+            <option value="">All languages</option><option value="en">English</option><option value="hi">Hindi</option>
+            <option value="hinglish">Hinglish</option><option value="ta">Tamil</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Shipment</th><th scope="col">Failure reason</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="queue-empty" class="empty" hidden>No conversations yet.</p>
+        <footer class="queue-footer" id="pager" hidden>
+          <span id="page-range"></span><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button>
+        </footer>
+      </section>
+      <section class="panel detail" aria-label="Conversation detail" id="detail">
+        <div class="empty detail-empty" id="detail-empty"><span aria-hidden="true">↳</span><h2>Open a conversation</h2><p>Choose a shipment to see its chat and timeline.</p></div>
+        <div id="selected" hidden>
+          <header class="panel-heading detail-heading">
+            <div><p class="eyebrow" id="detail-brand"></p><h2 id="detail-awb" tabindex="-1"></h2><p class="subtle" id="detail-meta"></p></div>
+            <a id="customer-link" target="_blank" rel="noopener noreferrer">Customer chat ↗</a>
+          </header>
+          <div class="control">
+            <div class="control-head"><strong id="owner"></strong><span id="detail-status" class="pill"></span></div>
+            <div class="control-actions">
+              <button type="button" id="toggle-owner" class="primary"></button>
+              <button type="button" id="retry" class="primary">Retry TMS write</button>
+              <form id="approved">
+                <select id="reply" aria-label="Approved reply"><option value="clarify">Ask to clarify</option><option value="opening">Repeat opening</option><option value="handoff">Acknowledge handoff</option></select>
+                <button type="submit">Send</button>
+              </form>
+            </div>
+            <p id="action-error" role="status" class="error" hidden></p>
+          </div>
+          <section class="transcript-section" aria-labelledby="transcript-title">
+            <h3 id="transcript-title">Conversation</h3>
+            <div id="messages" class="messages" role="log" aria-label="Conversation messages" tabindex="0"></div>
+          </section>
+          <details class="timeline" open>
+            <summary>Shipment timeline</summary>
+            <ol id="events"></ol>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

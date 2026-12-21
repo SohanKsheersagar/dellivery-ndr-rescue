@@ -1,0 +1,104 @@
+"""Operator views and approved manual replies."""
+import secrets
+from dataclasses import asdict
+from datetime import datetime
+from statistics import median
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel
+
+from .agent.policy import opening, reply
+from .service import TERMINAL
+from .store import event, message
+from .types import Conversation, OutcomeAction
+
+
+class Command(BaseModel):
+    action: Literal["takeover", "resume", "clarify", "opening", "handoff", "retry"] = "takeover"
+
+
+def summary(c: Conversation):
+    return dict(id=c.id, awb=c.awb, brand=c.brand, reason=c.reason, language=c.language,
+                phase=c.phase, takeover=c.takeover, created_at=c.created_at,
+                outcome=c.outcome.action if c.outcome else None,
+                updated_at=c.messages[-1].at if c.messages else c.created_at)
+
+
+def metrics(chats, cost: float):
+    reached = [c for c in chats if c.messages]
+    resolved = [c for c in reached if c.resolved_at]
+    rescued = sum(c.outcome is not None and c.outcome.action in (
+        OutcomeAction.ADDRESS_UPDATE, OutcomeAction.REATTEMPT, OutcomeAction.PREPAID
+    ) for c in reached)
+    durations = [(datetime.fromisoformat(c.resolved_at) - datetime.fromisoformat(c.created_at))
+                 .total_seconds() / 60 for c in resolved]
+    return dict(contacted=len(reached), resolved=len(resolved), rescued=rescued,
+                rescued_pct=round(100 * rescued / len(reached), 1) if reached else 0,
+                median_minutes=round(median(durations), 1) if durations else None,
+                cost_per_rescue=round(cost * len(reached) / rescued, 2) if rescued and cost else None)
+
+
+def routes(get_desk, password: str, cost: float):
+    def auth(credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
+        valid = password and secrets.compare_digest(credentials.password.encode(), password.encode())
+        if credentials.username != "desk" or not valid:
+            raise HTTPException(401, "Ops credentials required", headers={"WWW-Authenticate": "Basic"})
+
+    router = APIRouter(prefix="/api", dependencies=[Depends(auth)])
+
+    def find(chat_id: str):
+        chats = get_desk().store.chats
+        if chat_id not in chats:
+            raise HTTPException(404)
+        return chats[chat_id]
+
+    @router.get("/metrics")
+    async def numbers():
+        return metrics(get_desk().store.chats.values(), cost)
+
+    @router.get("/conversations")
+    async def conversations():
+        store = get_desk().store
+        return [dict(**summary(c), blocked=c.contact in store.blocked) for c in store.chats.values()]
+
+    @router.get("/conversations/{chat_id}")
+    async def detail(chat_id: str):
+        desk = get_desk()
+        c = find(chat_id)
+        history = [item for other in get_desk().store.chats.values() if (other.tenant, other.awb) == (c.tenant, c.awb)
+                   for item in other.timeline]
+        return dict(**summary(c), messages=[asdict(m) for m in c.messages],
+                    timeline=sorted(history, key=lambda item: item["at"]),
+                    blocked=c.contact in desk.store.blocked)
+
+    @router.post("/conversations/{chat_id}/takeover")
+    async def control(chat_id: str, command: Command = Command()):
+        desk = get_desk()
+        c = find(chat_id)
+        async with desk.locks[c.contact]:
+            if c.contact in desk.store.blocked or c.phase in TERMINAL:
+                raise HTTPException(409, "Conversation closed")
+            action = command.action
+            if action == "takeover":
+                c.takeover = True
+            elif not c.takeover:
+                raise HTTPException(409, "Take over first")
+            elif c.phase == "ready":
+                if action != "retry":
+                    raise HTTPException(409, "Reconcile pending write first")
+                message(c, "agent", await desk.commit(c))
+            elif action == "retry":
+                raise HTTPException(409, "No pending write")
+            elif action == "resume":
+                c.takeover = False
+            else:
+                c.pending = None
+                c.phase = "collecting"
+                message(c, "ops", opening(c) if action == "opening" else reply(c, action))
+            event(c, f"Ops · {action}")
+            desk.store.save(c)
+            return summary(c)
+
+    return router

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Delivery support · Dellivery</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <script type="module" src="/static/chat.js"></script>
+</head>
+<body>
+  <main class="chat">
+    <header>
+      <span class="mark" aria-hidden="true">d.</span>
+      <div><h1>Dellivery</h1><p>Delivery support</p></div>
+    </header>
+    <div class="history" id="history">
+      <p class="notice" id="notice" role="status">Opening conversation…</p>
+      <div id="transcript" role="log" aria-label="Conversation messages"></div>
+    </div>
+    <footer>
+      <form id="composer" hidden>
+        <textarea id="text" aria-label="Message" rows="1" maxlength="2000" placeholder="Type a message" required></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+      <button id="stop" type="button" hidden>Send STOP</button>
+      <p class="hint" id="hint" hidden>Send STOP to opt out of delivery chat messages.</p>
+      <p class="hint error" id="send-error" role="status" hidden></p>
+    </footer>
+  </main>
+</body>
+</html>

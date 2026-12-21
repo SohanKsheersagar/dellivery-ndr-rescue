@@ -1,0 +1,54 @@
+.detail-empty { min-height: 330px; display: grid; align-content: center; justify-items: center; gap: 8px; }
+.detail-empty h2 { color: #262238; }
+.detail-empty span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--accent-light);
+  color: var(--accent);
+  border-radius: 12px;
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+.detail-heading h2 { overflow-wrap: anywhere; margin-top: 5px; }
+.detail-heading a { font-size: .78rem; font-weight: 700; text-align: right; flex: 0 0 auto; margin-top: 5px; }
+.control { margin: 0 18px; background: #f7f5fd; border: 1px solid #e8e1fb; border-radius: 10px; padding: 12px; }
+.control-head, .control-actions, #approved { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.control-head { justify-content: space-between; font-size: .83rem; }
+.control-actions { margin-top: 8px; }
+.control-actions:empty, .control-actions:not(:has(:not([hidden]))) { display: none; }
+.control-actions select { font-size: .8rem; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary:hover:not(:disabled) { background: #392084; color: #fff; }
+.error { margin-top: 8px; color: #912e3b; font-size: .82rem; }
+.transcript-section { padding: 18px; }
+.transcript-section h3 { font-size: .87rem; margin-bottom: 10px; }
+.messages {
+  min-height: 125px;
+  max-height: 370px;
+  overflow-y: auto;
+  padding: 12px;
+  background: #f7f7fb;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.bubble {
+  width: fit-content;
+  max-width: 95%;
+  margin-bottom: 9px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px 8px 8px 2px;
+  padding: 8px 10px;
+}
+.bubble:last-child { margin-bottom: 0; }
+.bubble.customer { margin-left: auto; background: #ede7ff; border-color: #e1d6fc; border-radius: 8px 8px 2px 8px; }
+.bubble small { display: block; font-size: .67rem; color: var(--muted); margin-bottom: 4px; }
+.bubble p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; line-height: 1.45; }
+.timeline { border-top: 1px solid var(--line); padding: 15px 18px; font-size: .82rem; }
+.timeline summary { font-weight: 700; cursor: pointer; }
+.timeline ol { list-style: none; margin: 12px 0 0; padding-left: 9px; max-height: 240px; overflow: auto; }
+.timeline li { position: relative; padding: 0 0 12px 14px; border-left: 1px solid #d9d1ee; overflow-wrap: anywhere; }
+.timeline li::before { position: absolute; left: -4px; top: 4px; content: ""; background: var(--accent); border-radius: 50%; width: 7px; height: 7px; }
+.timeline time { display: block; color: var(--muted); font-size: .71rem; margin-top: 3px; }
