@@ -31,4 +31,3 @@ class TmsTimeout(TmsError):
 def is_retryable(status: int) -> bool:
     """429 and 5xx are transient; other 4xx are caller errors."""
     return status in (0, 429) or status >= 500
-

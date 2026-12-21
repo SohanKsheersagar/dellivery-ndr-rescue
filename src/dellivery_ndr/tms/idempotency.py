@@ -18,4 +18,3 @@ def _canonical(payload: Any) -> str:
 def idempotency_key(awb: str, action: str, payload: Any) -> str:
     digest = hashlib.sha1(f"{awb}|{action}|{_canonical(payload)}".encode()).hexdigest()
     return f"{action}:{awb}:{digest[:16]}"
-
