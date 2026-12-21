@@ -48,6 +48,10 @@ def build_agent(cfg: AgentConfig):
                  retries=0, name="ndr", model_settings={"temperature": 0})
 
 
+def provider_name(agent) -> str:
+    return getattr(type(agent), "provider_label", "Gemini")
+
+
 async def interpret(agent, c: Conversation, text: str, today) -> Decision | None:
     clean = public_message(text)
     if not clean:
@@ -65,7 +69,7 @@ async def interpret(agent, c: Conversation, text: str, today) -> Decision | None
     except (AgentRunError, TimeoutError, HTTPError, APIError) as exc:
         code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
         reason = str(code) if isinstance(code, int) else type(exc).__name__
-        event(c, f"Gemini unavailable ({reason}) · assigned to ops")
+        event(c, f"{provider_name(agent)} unavailable ({reason}) · assigned to ops")
         return None
-    event(c, f"Gemini · {result.output.intent}")
+    event(c, f"{provider_name(agent)} · {result.output.intent}")
     return result.output

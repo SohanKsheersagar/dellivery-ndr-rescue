@@ -139,3 +139,19 @@ chats. Resolution time runs from chat creation to closure. Set
 `CONTACT_COST_INR` to estimate cost per rescue from contacted volume.
 A zero setting means unknown. Verify final delivery, RTO and true costs from
 courier and finance records before claiming the four-week targets.
+
+### Fast Bedrock comparison
+
+With a Mumbai Bedrock key in the private `.env`, run
+`python -m dellivery_ndr.eval.bedrock --full` to replay the assessment
+through Qwen3 Next 80B Instruct on the ap-south-1 Mantle endpoint. Omit
+`--full` for a four-case smoke test. The production chat stays on Gemini.
+The replay shares the privacy filter, decision schema and simulated TMS.
+Only unique masked prompts require inference. Repeated prompts reuse validated
+decisions, so the timing measures cached replay throughput. The median measures
+successful provider calls only.
+
+Check `eval-results/bedrock/results.json` and `usage.json`. The latter persists
+hashed prompt keys, decisions and the shared 110-attempt maximum across restarts.
+The cost estimate uses standard Mumbai pricing and returned token counts, excluding
+taxes. Check the current rates before reusing this benchmark.

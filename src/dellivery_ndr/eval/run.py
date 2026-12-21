@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from ..agent.gemini import build_agent
+from ..agent.gemini import build_agent, provider_name
 from ..config import config
 from ..service import Desk
 from ..store import Store
@@ -65,7 +65,8 @@ async def replay(sample, agent):
                 await desk.tick(0)
                 await desk.tick(0)
         events = [item["event"] for item in c.timeline]
-        failure = next((e for e in events if e.startswith("Gemini unavailable")), None)
+        name = provider_name(agent)
+        failure = next((e for e in events if e.startswith(f"{name} unavailable")), None)
         expected = sample["gold"]["action"]
         actual = c.outcome.action if c.outcome else c.slots.get("intent")
         if not sample["customer_turns"] and c.takeover:
@@ -75,7 +76,7 @@ async def replay(sample, agent):
             "passed": matches(c, tms, sample["gold"]),
             "reply_language": c.language if sample["customer_turns"] and c.messages[-1].role == "agent" else None,
             "write": c.outcome.action if c.performed else None,
-            "decisions": sum(e.startswith("Gemini ·") for e in events),
+            "decisions": sum(e.startswith(f"{name} ·") for e in events),
             "failure": failure,
         }
     finally:
