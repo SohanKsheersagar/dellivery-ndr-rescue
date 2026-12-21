@@ -12,7 +12,7 @@ I won't be around until tomorrow night. Could somebody else accept it on my beha
 My mother father wife brother sister will be there but they don't have change with them.
 Is there any other way to settle up digitally before the courier arrives?
 Can we move it to the day after tomorrow instead? Not before noon. After lunch is better.
-No one ordered anything here. Don't return it yet. Keep my order. I changed my mind.
+No one ordered anything here. Don't return it yet. Keep my order. Actually please wait, I changed my mind.
 I would rather speak with a human operator. Why did the driver leave without calling?
 I was travelling yesterday. Missed your call. Please ring again next week or next month.
 Monday Tuesday Wednesday Thursday Friday Saturday Sunday. Tonight, later, this weekend.
@@ -25,6 +25,7 @@ maine order hi nahi kiya wapas le jao mujhe parcel chahiye cancel mat karo
 कल परसों आज सुबह दोपहर शाम को आना आ जाइए भेज देना मेरा फोन बंद था पैसे नकद नहीं हैं
 मुझे चाहिए मैंने यह ऑर्डर नहीं किया इसे वापस ले जाओ भेज दीजिए नहीं लेना रद्द करो
 माफ़ कीजिए कल घर पर कोई नहीं होगा क्या ऑनलाइन पैसे दे सकता हूँ छूट चाहिए
+இந்த ஆர்டர் சரியா? இதை ரத்து செய்யுங்கள்.
 நாளை மறுநாள் இன்று காலை மதியம் மாலை வீட்டில் இல்லை வரவும் வாருங்கள் அனுப்புங்கள்
 பணம் இல்லை ஆன்லைனில் செலுத்த முடியுமா இந்த ஆர்டரை நான் செய்யவில்லை வேண்டாம் திருப்பி அனுப்புங்கள்
 """
@@ -43,6 +44,9 @@ _PUBLIC = set(_words(" ".join([_EN, _HINGLISH, _DIALOGUE] + [
 def public_message(text: str) -> str:
     """Omit numbers, identifiers, punctuation and unknown words, including proper names."""
     words = _words(text)
-    if not any(word in _PUBLIC for word in words):
+    visible = sum(word in _PUBLIC for word in words)
+    hidden = len(words) - visible
+    # A lone surviving word like "today" can change an unrelated question into a booking.
+    if hidden and (visible < 2 or hidden > visible):
         return ""
     return " ".join(word if word in _PUBLIC else "[redacted]" for word in words)

@@ -14,6 +14,7 @@ from pydantic_ai.providers.google import GoogleProvider
 from ..config import AgentConfig
 from ..store import event
 from ..types import Conversation, Language, Slot
+from .language import detect_language
 from .privacy import public_message
 
 
@@ -50,7 +51,8 @@ def build_agent(cfg: AgentConfig):
 async def interpret(agent, c: Conversation, text: str, today) -> Decision | None:
     clean = public_message(text)
     if not clean:
-        return Decision(language=c.language, intent="redirect", day_offset=None, slot=None)
+        return Decision(language=detect_language(text, c.language), intent="redirect",
+                        day_offset=None, slot=None)
     pending = c.pending
     prompt = json.dumps({
         "message": clean, "language": c.language, "reason": c.reason,
