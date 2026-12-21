@@ -1,0 +1,32 @@
+{
+  "model": "qwen.qwen3-next-80b-a3b-instruct",
+  "dataset_sha256": "1680220df6d1a07415b27e99210f1864b486cbdde5d7f74f1b73819d89527a5e",
+  "completed": 300,
+  "passed": 300,
+  "failed_rows": [],
+  "language_mismatches": [],
+  "decisions": 167,
+  "attempts": 95,
+  "unique_prompts": 86,
+  "input_tokens": 30099,
+  "output_tokens": 1831,
+  "median_s": 0.339,
+  "estimated_usd": 0.008,
+  "outcomes": {
+    "address_update": 55,
+    "reattempt": 97,
+    "no_reply": 21,
+    "rto": 26,
+    "opt_out": 15,
+    "close_politely": 20,
+    "prepaid": 31,
+    "redirect": 18,
+    "no_promise": 17
+  },
+  "languages": {
+    "en": 94,
+    "hinglish": 88,
+    "hi": 69,
+    "ta": 49
+  }
+}

@@ -2,7 +2,10 @@
 
 A single-worker FastAPI pilot with a live operations desk, private web chat,
 SQLite history and idempotent TMS write-back. See the [discovery note](docs/discovery.md)
-for pilot scope, targets and rollout risks.
+for pilot scope, targets and rollout risks. Start with the [verified walkthrough](docs/verification.md),
+[per-brand controls](docs/brands.md) and [browser voice reminder](docs/voice.md).
+
+![Rescue desk with confirmed sandbox write](docs/browser/results.png)
 
 ## Run locally
 
@@ -29,16 +32,10 @@ with the same virtual environment activated. Keep the key and chat URL private.
 
 ```sh
 python - <<'PY'
-import httpx, secrets
-base = "https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/"
-def create(path, data, key=None):
-    headers = {"Idempotency-Key": secrets.token_hex(16)}
-    if key:
-        headers["Authorization"] = "Bearer " + key
-    return httpx.post(base + path, json=data, headers=headers).raise_for_status().json()
-
-key = create("tenants", {"name": "desk-pilot"})["api_key"]
-ndr = create("ndr", {"reason_code": "COD_NOT_READY", "language": "en",
+import httpx
+from scripts.sandbox import sandbox
+key = sandbox("sandbox/tenants", {"name": "desk-pilot"})["api_key"]
+ndr = sandbox("sandbox/ndr", {"reason_code": "COD_NOT_READY", "language": "en",
                      "customer_name": "Pilot Test"}, key)
 root = "http://localhost:8080"
 chat = httpx.post(root + "/api/eval/conversations", timeout=60,
@@ -114,6 +111,10 @@ docker run --rm --env-file .env -p 127.0.0.1:8080:8080 -v ndr-data:/data dellive
 
 ## Validation and limits
 
+The public repository excludes client data. For the 300-case replay, place your
+authorized sample file at `1797832543967-dellivery_pack_v1/sample_conversations.jsonl`.
+Unit tests run without it and skip one pack-specific parsing check.
+
 ```sh
 python -m pytest -q
 python -m dellivery_ndr.eval.run
@@ -148,7 +149,8 @@ a wrong proposal. Confirmation is required before changing a shipment.
 A rescue counts a confirmed address, slot or prepaid change divided by opened
 chats. Resolution time runs from chat creation to closure. Set
 `CONTACT_COST_INR` to estimate cost per rescue from contacted volume.
-A zero setting means unknown. Verify final delivery, RTO and true costs from
+At zero, the desk shows a Bedrock-only estimate if token counts are complete.
+See [cost assumptions](docs/verification.md#cost). Verify final delivery, RTO and true costs from
 courier and finance records before claiming the four-week targets.
 
 ### Fast Bedrock comparison
