@@ -1,0 +1,24 @@
+{
+  "reattempt": {
+    "language": "hinglish",
+    "passed": true,
+    "date_ist": "2026-12-23",
+    "slot": "evening"
+  },
+  "address": {
+    "language": "en",
+    "passed": true
+  },
+  "rto": {
+    "language": "hi",
+    "passed": true
+  },
+  "prepaid": {
+    "language": "ta",
+    "passed": true
+  },
+  "stop": {
+    "language": "en",
+    "passed": true
+  }
+}

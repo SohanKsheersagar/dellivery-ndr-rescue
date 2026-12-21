@@ -22,7 +22,8 @@ localized replies. After 30 minutes of silence send one reminder, then assign
 to the desk after another 30 minutes. STOP suppresses further contact immediately.
 
 This pilot uses private browser chat links. A channel partner must distribute
-links and provide delivery receipts before a real outreach trial. Exclude voice,
+links and provide delivery receipts before a real outreach trial. An open chat
+can play the single reminder as a browser call. Exclude telephone dialing,
 refunds, incentives, automatic returns for silence, and collecting payment details.
 
 ## How we will decide after four weeks
