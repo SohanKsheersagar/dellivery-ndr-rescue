@@ -5,7 +5,7 @@ The higher-level operations live in endpoints.py.
 """
 from __future__ import annotations
 
-import asyncio
+from collections import defaultdict
 import json
 import logging
 from typing import Any
@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 class TmsClient:
     def __init__(self, cfg: TmsConfig | None = None) -> None:
         self.cfg = cfg or config.tms
-        self.limiter = RateLimiter(self.cfg.rate_limit_per_minute)
+        self.limiters = defaultdict(lambda: RateLimiter(self.cfg.rate_limit_per_minute))
         self._client: httpx.AsyncClient | None = None
 
     async def _http(self) -> httpx.AsyncClient:
@@ -55,7 +55,10 @@ class TmsClient:
         api_key: str,
         idempotency_key: str | None,
     ) -> tuple[int, str, httpx.Headers]:
-        await self.limiter.acquire()
+        if method != "GET" and not idempotency_key:
+            raise ValueError("TMS writes require an idempotency key")
+        limiter = self.limiters[api_key]
+        await limiter.acquire()
         client = await self._http()
         try:
             resp = await client.request(
@@ -70,7 +73,7 @@ class TmsClient:
             raise TmsHttpError(0, str(err)) from err
         if resp.status_code == 429:
             retry_after = float(resp.headers.get("Retry-After", "5"))
-            await self.limiter.penalize(retry_after)
+            await limiter.penalize(retry_after)
             raise TmsHttpError(429, resp.text, retry_after)
         return resp.status_code, resp.text, resp.headers
 
@@ -86,7 +89,7 @@ class TmsClient:
 
         async def call() -> Any:
             status, text, _ = await self._raw(method, path, body, api_key, idempotency_key)
-            if status >= 400:
+            if not 200 <= status < 300:
                 raise TmsHttpError(status, text)
             return json.loads(text) if text else {}
 
@@ -118,7 +121,7 @@ class TmsClient:
             status, text, headers = await self._raw(method, path, body, api_key, idempotency_key)
             if headers.get("idempotent-replay") == "true":
                 replayed = True
-            if status >= 400:
+            if not 200 <= status < 300:
                 raise TmsHttpError(status, text)
             return json.loads(text) if text else {}
 

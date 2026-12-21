@@ -10,7 +10,7 @@ class TmsError(Exception):
 
 class TmsHttpError(TmsError):
     def __init__(self, status: int, body: str, retry_after: float | None = None) -> None:
-        super().__init__(f"HTTP {status}: {body[:200]}")
+        super().__init__(f"HTTP {status}")
         self.status = status
         self.body = body
         self.retry_after = retry_after
@@ -30,5 +30,5 @@ class TmsTimeout(TmsError):
 
 def is_retryable(status: int) -> bool:
     """429 and 5xx are transient; other 4xx are caller errors."""
-    return status == 429 or status >= 500
+    return status in (0, 429) or status >= 500
 

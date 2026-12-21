@@ -5,7 +5,7 @@ double-book a re-attempt.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, AsyncIterator
 
 from ..types import NdrEvent, Shipment, Slot
 from .client import TmsClient
@@ -22,19 +22,20 @@ class Tms:
         api_key: str = "",
         per_page: int = 50,
     ) -> list[NdrEvent]:
-        """Walk the whole NDR feed, following next_page until it is null."""
-        out: list[NdrEvent] = []
+        return [ndr async for ndr in self.iter_ndr(status, api_key, per_page)]
+
+    async def iter_ndr(
+        self, status: str = "open", api_key: str = "", per_page: int = 50
+    ) -> AsyncIterator[NdrEvent]:
+        """Process each page immediately, even if a later page hits the rate limit."""
         page = 1
-        while True:
+        while page:
             data = await self.client.request(
                 "GET", f"/v1/ndr?status={status}&page={page}&per_page={per_page}", api_key=api_key
             )
-            out.extend(NdrEvent.from_json(item) for item in data.get("data", []))
-            next_page = data.get("next_page")
-            if not next_page:
-                break
-            page = next_page
-        return out
+            for row in data["data"]:
+                yield NdrEvent.from_json(row)
+            page = data.get("next_page")
 
     async def get_ndr(self, awb: str, api_key: str = "") -> NdrEvent | None:
         data = await self.client.request("GET", f"/v1/ndr?awb={awb}", api_key=api_key)
