@@ -7,7 +7,7 @@ from ..types import Address, Conversation, Outcome, OutcomeAction as Action, Rea
 from .address import find_pincode, parse_address
 from .dates import parse_slot, reattempt_date, requested_date
 from .gemini import Decision, interpret
-from .intent import intent_for, is_stop
+from .intent import intent_for, is_stop, safety_intent
 from .language import detect_language
 from .replies import reply
 
@@ -85,6 +85,10 @@ async def handle_turn(agent, c: Conversation, text: str) -> str:
     if not agent or is_stop(text) or _YES.fullmatch(normalized) or _NO.fullmatch(normalized):
         return respond(c, text)
 
+    if guard := safety_intent(normalized):
+        c.language = detect_language(text, c.language)
+        return _reset(c, guard)
+
     # Address content stays local, including bare landmark follow-ups.
     address_pending = c.pending and c.pending.address and c.phase == "collecting"
     parts = parse_address(text)
@@ -129,6 +133,8 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
         return _reset(c, "redirect")
 
     c.language = decision.language if decision else detect_language(text, c.language)
+    if not decision and (guard := safety_intent(normalized)):
+        return _reset(c, guard)
     intent = decision.intent if decision else intent_for(normalized)
     if intent in ("close_politely", "no_promise"):
         return _reset(c, intent)

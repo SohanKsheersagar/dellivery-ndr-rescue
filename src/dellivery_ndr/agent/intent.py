@@ -50,7 +50,8 @@ def is_stop(text: str) -> bool:
     ))
 
 
-def intent_for(text: str) -> str:
+def safety_intent(text: str) -> str | None:
+    """Only local vetoes. None of these outcomes can authorize a write."""
     if re.search(
         r"\b(?:idiots?|useless|fuck\w*|bastard|stupid|pagal|bakwaas|bekaar|chutiya)\b"
         r"|go to hell|बेकार|बकवास|पागल|முட்டாள்|பயனற்ற|தொல்லை செய்யாத",
@@ -67,6 +68,10 @@ def intent_for(text: str) -> str:
                  r"|(?:not|no|already paid|don't want) (?:prepaid|online|to pay|a return)"
                  r"|cancel mat|रद्द मत|ரத்து செய்ய வேண்டாம்", text):
         return "redirect"
+    return None
+
+
+def intent_for(text: str) -> str:
     prediction = classify(text)
     if prediction != "redirect":
         return prediction
