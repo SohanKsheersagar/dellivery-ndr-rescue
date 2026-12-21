@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
 from . import ops
+from .agent.bedrock import LiveBedrock, live_agent
 from .agent.gemini import build_agent
 from .config import Config, config
 from .service import Desk
@@ -55,8 +56,10 @@ async def timers(desk: Desk, delay: int):
 def create_app(cfg: Config = config, tms: Tms | None = None):
     @asynccontextmanager
     async def lifespan(app):
-        desk = Desk(Store(cfg.database), tms or Tms(TmsClient(cfg.tms)),
-                    cfg.tms.default_key, agent=build_agent(cfg.agent))
+        store = Store(cfg.database)
+        agent = live_agent(cfg.agent, store.db) if cfg.agent.bedrock_token else build_agent(cfg.agent)
+        desk = Desk(store, tms or Tms(TmsClient(cfg.tms)),
+                    cfg.tms.default_key, agent=agent)
         app.state.desk = desk
         jobs = [asyncio.create_task(timers(desk, cfg.agent.reminder_delay_s))]
         if cfg.tms.default_key:
@@ -68,6 +71,8 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
                 job.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
             await desk.tms.client.aclose()
+            if isinstance(agent, LiveBedrock):
+                await agent.client.aclose()
             desk.store.db.close()
 
     app = FastAPI(lifespan=lifespan)

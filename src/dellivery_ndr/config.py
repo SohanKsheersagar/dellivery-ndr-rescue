@@ -35,6 +35,8 @@ class TmsConfig:
 class AgentConfig:
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = "gemini-3.5-flash-lite"
+    bedrock_token: str = field(default="", repr=False)
+    aws_region: str = "ap-south-1"
     # One reminder, then hand to ops. The client was explicit: do not spam.
     reminder_delay_s: int = int(os.getenv("REMINDER_DELAY_S", "1800"))
 
@@ -50,7 +52,7 @@ class Config:
     contact_cost: float = float(os.getenv("CONTACT_COST_INR", "0"))
 
 
-def _gemini_env(name: str, default: str) -> str:
+def _env(name: str, default: str) -> str:
     # Docker --env-file retains surrounding quotes that python-dotenv removes.
     value = os.getenv(name, default).strip()
     if len(value) >= 2 and value[0] in {"'", '"'} and value[-1] == value[0]:
@@ -59,7 +61,9 @@ def _gemini_env(name: str, default: str) -> str:
 
 
 config = Config(agent=AgentConfig(
-    gemini_api_key=_gemini_env("GEMINI_API_KEY", ""),
-    gemini_model=_gemini_env("GEMINI_MODEL", AgentConfig.gemini_model),
+    bedrock_token=_env("AWS_BEARER_TOKEN_BEDROCK", ""),
+    aws_region=_env("AWS_REGION", AgentConfig.aws_region),
+    gemini_api_key=_env("GEMINI_API_KEY", ""),
+    gemini_model=_env("GEMINI_MODEL", AgentConfig.gemini_model),
 ))
 

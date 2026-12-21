@@ -61,6 +61,10 @@ function renderQueue() {
 }
 
 function renderMetrics(metrics) {
+  byId("provider").textContent = metrics.provider;
+  const usage = metrics.usage;
+  byId("usage").textContent = usage
+    ? `${usage.attempts}/${usage.limit} calls · ${usage.reported_tokens} tokens` : "";
   byId("contacted").textContent = metrics.contacted;
   byId("resolved").textContent = metrics.resolved;
   byId("rescued_pct").textContent = metrics.rescued_pct + "%";

@@ -52,12 +52,21 @@ A new STOP message suppresses further outreach across shipments for that
 contact within its tenant. The desk can take over, send reviewed localized
 responses, retry an unconfirmed write or return control to the agent.
 
-## Gemini agent
+## Live agent
 
-Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in the private
-`.env` and restart. No key selects the offline baseline. A configured key
-enables Pydantic AI with a typed decision for intent, language, day and slot.
-Check the ops timeline for Gemini decisions. Timeouts, quota exhaustion and
+Set `AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION=ap-south-1` in the private
+`.env` and restart. Bedrock takes precedence over Gemini. To switch back,
+remove the AWS token and restart with `GEMINI_API_KEY` and `GEMINI_MODEL`.
+With neither credential, the app uses the offline baseline.
+
+The desk shows the configured provider and, for Bedrock, attempts and tokens
+reported for validated decisions. Qwen3 Next uses at most 4096 bytes of prompt
+content and 96 output tokens per attempt. The live SQLite database keeps
+hashed prompt keys and typed decisions for reuse. Each database allows 110
+attempts including failures. Recreating a database resets this limit. This
+is a pilot allowance, not an AWS account spending cap. The replay has its
+own separate limit. Cache hits also appear as Bedrock decisions in the timeline.
+Timeouts, quota exhaustion and
 invalid model outputs transfer the conversation to ops without authorizing a write.
 
 The agent sees a vocabulary-filtered message, failure reason, language, weekday
@@ -145,7 +154,7 @@ courier and finance records before claiming the four-week targets.
 With a Mumbai Bedrock key in the private `.env`, run
 `python -m dellivery_ndr.eval.bedrock --full` to replay the assessment
 through Qwen3 Next 80B Instruct on the ap-south-1 Mantle endpoint. Omit
-`--full` for a four-case smoke test. The production chat stays on Gemini.
+`--full` for a four-case smoke test.
 The replay shares the privacy filter, decision schema and simulated TMS.
 Only unique masked prompts require inference. Repeated prompts reuse validated
 decisions, so the timing measures cached replay throughput. The median measures
