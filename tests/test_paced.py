@@ -54,3 +54,21 @@ async def test_blocked_case_remains_pending(tmp_path, pilot):
     await paced.run(agent, pilot, tmp_path)
     assert progress(tmp_path)["completed"] == 1
     assert progress(tmp_path)["status"] == "blocked"
+
+
+async def test_provider_delay_beats_jitter_and_respects_deadline(tmp_path, pilot, monkeypatch):
+    monkeypatch.setattr(paced, "BUDGET", 0.15)
+    agent = AsyncMock()
+    agent.run.side_effect = ModelHTTPError(503, "model", headers={"Retry-After": "240"})
+    await paced.run(agent, pilot, tmp_path)
+    summary = progress(tmp_path)
+    assert summary["status"] == "deadline_reached"
+    assert summary["completed"] == 1 and summary["cases_with_provider_errors"] == 1
+    state = json.loads((tmp_path / "results.json").read_text())
+    assert state["next_request"] >= state["started"] + 240
+    agent.run.assert_awaited_once()
+
+
+def test_retry_after_dates_and_malformed_values():
+    assert paced.retry_at("Thu, 01 Jan 1970 00:02:00 GMT") == 120
+    assert paced.retry_at("bad value") == 0
