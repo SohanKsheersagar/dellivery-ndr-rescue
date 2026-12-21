@@ -152,3 +152,26 @@ def test_expired_date_requires_new_consent(sandbox):
         assert send(client, cid, "yes")
         assert c.phase == "collecting" and c.pending.date is None
         assert not applied
+
+
+async def test_poll_checks_consent_before_first_contact_and_retries_unknown():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from dellivery_ndr.main import ingest_new
+    from dellivery_ndr.service import Desk
+    from dellivery_ndr.store import Store
+    from dellivery_ndr.types import NdrEvent
+
+    async def feed(api_key):
+        for awb in ("unknown", "blocked"):
+            yield NdrEvent(awb, awb)
+
+    check = AsyncMock(side_effect=[ValueError(), SimpleNamespace(opted_out=True),
+                                   SimpleNamespace(opted_out=False)])
+    desk = Desk(Store(":memory:"), SimpleNamespace(iter_ndr=feed, get_shipment=check))
+    await ingest_new(desk, "tenant")
+    blocked, = desk.store.chats.values()
+    assert blocked.phase == "opted_out" and not blocked.messages
+    await ingest_new(desk, "tenant")
+    assert check.await_count == 3 and sum(bool(c.messages) for c in desk.store.chats.values()) == 1
+    desk.store.db.close()

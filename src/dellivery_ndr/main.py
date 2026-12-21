@@ -18,7 +18,7 @@ from .agent.bedrock import LiveBedrock, live_agent
 from .agent.gemini import build_agent
 from .config import Config, config
 from .service import Desk
-from .store import Store
+from .store import Store, tenant
 from .tms.client import TmsClient
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
@@ -36,12 +36,23 @@ class Turn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
+async def ingest_new(desk: Desk, key: str):
+    scope = tenant(key)
+    async for ndr in desk.tms.iter_ndr(api_key=key):
+        if (scope, ndr.ndr_id or ndr.awb) in desk.store.index:
+            continue
+        try:
+            shipment = await desk.tms.get_shipment(ndr.awb, key)
+        except (TmsError, ValueError, KeyError):
+            # Leave this NDR unseen until consent can be checked on a later poll.
+            continue
+        await desk.start(ndr, key, shipment.opted_out)
+
+
 async def poll(desk: Desk, key: str):
     while True:
         try:
-            async for ndr in desk.tms.iter_ndr(api_key=key):
-                await desk.start(ndr, key)
-                await asyncio.sleep(0)
+            await ingest_new(desk, key)
         except (TmsError, ValueError, KeyError):
             logging.warning("NDR poll failed, retrying next interval")
         await asyncio.sleep(60)
