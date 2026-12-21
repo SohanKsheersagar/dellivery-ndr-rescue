@@ -52,7 +52,7 @@ export function showDetail(chat, busy) {
   if (timeline.dataset.snapshot === snapshot) return;
   timeline.dataset.snapshot = snapshot;
   timeline.replaceChildren(...chat.timeline.map((entry) => {
-    const event = element("li", entry.event);
+    const event = element("li", entry.event.split(" · ").map(label).join(" · "));
     event.append(element("time", timestamp(entry.at)));
     return event;
   }));

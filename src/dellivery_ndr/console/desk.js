@@ -68,8 +68,10 @@ function renderMetrics(metrics) {
   byId("contacted").textContent = metrics.contacted;
   byId("resolved").textContent = metrics.resolved;
   byId("rescued_pct").textContent = metrics.rescued_pct + "%";
-  byId("rescued").textContent = metrics.rescued + " shipments rescued";
-  byId("median_minutes").textContent = metrics.median_minutes == null ? "—" : metrics.median_minutes + " min";
+  const noun = metrics.rescued === 1 ? "shipment" : "shipments";
+  byId("rescued").textContent = `${metrics.rescued} ${noun} rescued`;
+  const minutes = metrics.median_minutes;
+  byId("median_minutes").textContent = minutes == null ? "—" : minutes < 1 ? "<1 min" : minutes + " min";
   byId("cost_per_rescue").textContent = metrics.cost_per_rescue == null ? "—" : "₹" + metrics.cost_per_rescue.toFixed(2);
 }
 

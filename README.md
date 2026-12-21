@@ -85,7 +85,9 @@ the TMS is down and the timer retries that write.
 ## Deployment
 
 Set `TMS_API_KEY` to poll all open events for a pilot tenant. The initial
-2,000-row sandbox import needs at least two rate windows. Browser chat is the
+2,000-row sandbox import checks opt-out status before each new conversation.
+At 30 requests per minute, allow at least 68 minutes for 40 pages and 2,000
+shipment checks, plus retries. A failed check defers contact until a later poll. Browser chat is the
 customer channel. A private chat link can be opened from the desk. The app
 does not deliver WhatsApp notifications or distribute links externally.
 
@@ -164,3 +166,31 @@ Check `eval-results/bedrock/results.json` and `usage.json`. The latter persists
 hashed prompt keys, decisions and the shared 110-attempt maximum across restarts.
 The cost estimate uses standard Mumbai pricing and returned token counts, excluding
 taxes. Check the current rates before reusing this benchmark.
+
+### Browser verification
+
+The [desk screenshot](docs/browser/desk.png) and [mobile chat](docs/browser/customer.png)
+show one synthetic resolution among five seeded shipments. The smoke test
+read the hosted sandbox shipment before and after confirmation. Its payment
+mode changed from `COD` to `PREPAID_PENDING`. Payment collection remains pending.
+The desk recorded one Bedrock attempt and 347 reported tokens.
+
+To repeat, use an isolated local database with the AWS token, an ops password,
+`EVAL_HOOKS=1` and an empty default TMS key. With Chrome installed, run
+the following in the development environment. Change the port to match the app.
+
+```sh
+python -m pip install playwright
+python scripts/live_smoke.py --live --port 8082
+```
+
+This creates a new sandbox tenant and five shipments, exercises takeover,
+requests prepaid conversion and confirms it. It can incur inference charges.
+Screenshots go to `eval-results/browser/`. Keep them private on a shared desk.
+After restarting the app, seed fresh cases because sandbox keys stay in memory.
+
+To try the demo by hand, sign in as `desk` with `OPS_PASSWORD`. Select an
+active future delivery request, open **Customer chat**, send “Kal subah bhejo”
+and check the proposed date and slot before replying “haan”. Return to the desk
+and check the timeline for the TMS result. **Take over** pauses automation
+for manual replies. **Resume assistant** returns control to the agent.
