@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
+from .agent.bedrock import LiveBedrock
+from .agent.gemini import provider_name
 from .agent.policy import opening, reply
 from .service import TERMINAL
 from .store import event, message
@@ -56,7 +58,12 @@ def routes(get_desk, password: str, cost: float):
 
     @router.get("/metrics")
     async def numbers():
-        return metrics(get_desk().store.chats.values(), cost)
+        desk = get_desk()
+        result = metrics(desk.store.chats.values(), cost)
+        result["provider"] = provider_name(desk.agent) if desk.agent else "Offline"
+        if isinstance(desk.agent, LiveBedrock):
+            result["usage"] = desk.agent.usage()
+        return result
 
     @router.get("/conversations")
     async def conversations():

@@ -71,7 +71,7 @@ def test_model_cannot_authorize_writes_or_supply_unsafe_copy():
 
 
 def test_docker_literal_quotes(monkeypatch):
-    from dellivery_ndr.config import _gemini_env
+    from dellivery_ndr.config import _env
 
     monkeypatch.setenv("GEMINI_MODEL", '"gemini-3.5-flash-lite"')
-    assert _gemini_env("GEMINI_MODEL", "") == "gemini-3.5-flash-lite"
+    assert _env("GEMINI_MODEL", "") == "gemini-3.5-flash-lite"

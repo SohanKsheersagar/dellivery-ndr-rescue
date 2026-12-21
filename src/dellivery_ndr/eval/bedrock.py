@@ -12,24 +12,16 @@ from types import SimpleNamespace
 
 import httpx
 
-from ..agent.gemini import Decision, _INSTRUCTIONS
+from ..agent.bedrock import MAX_TOKENS, MODEL, REGION, URL, cache_key, parse, request_body
+from ..agent.gemini import Decision
 from .paced import save
 from .run import PILOT, replay
 
-REGION = "ap-south-1"
-MODEL = "qwen.qwen3-next-80b-a3b-instruct"
-URL = f"https://bedrock-mantle.{REGION}.api.aws/v1/chat/completions"
 OUT = Path("eval-results/bedrock")
 # Standard Qwen3 Next Mumbai USD per million tokens. Reserve far more than the bounded prompt.
 INPUT, OUTPUT = 0.168, 1.44
-MAX_TOKENS = 96
 MAX_REQUESTS = 110
 RESERVE = (8192 * INPUT + MAX_TOKENS * OUTPUT) / 1_000_000
-SYSTEM = _INSTRUCTIONS + """
-Output only a compact JSON object, no markdown:
-{"language":"en","intent":"redirect","day_offset":null,"slot":null}
-language: en|hi|hinglish|ta. intent: reattempt|prepaid|rto|address_update|redirect|no_promise|close_politely|handoff.
-day_offset: integer or null. slot: morning|afternoon|evening|null."""
 
 
 class Bedrock:
@@ -47,14 +39,10 @@ class Bedrock:
 
     async def run(self, prompt, timeout):
         state = self.state
-        key = hashlib.sha256((MODEL + SYSTEM + prompt).encode()).hexdigest()
+        key = cache_key(prompt)
         if key in state["cache"]:
             return SimpleNamespace(output=Decision.model_validate(state["cache"][key]))
-        if len((SYSTEM + prompt).encode()) > 4096:
-            raise ValueError("Input exceeds the benchmark limit")
-        body = {"model": MODEL, "messages": [{"role": "system", "content": SYSTEM},
-                                             {"role": "user", "content": prompt}],
-                "temperature": 0, "max_tokens": MAX_TOKENS}
+        body = request_body(prompt)
         for attempt in range(3):
             if state["attempts"] >= MAX_REQUESTS or (state["attempts"] + 1) * RESERVE >= 8:
                 raise RuntimeError("Benchmark request budget exhausted")
@@ -75,8 +63,7 @@ class Bedrock:
             state["input"] += data["usage"]["prompt_tokens"]
             state["output"] += data["usage"]["completion_tokens"]
             save(self.path, state)
-            raw = data["choices"][0]["message"]["content"].strip()
-            decision = Decision.model_validate_json(raw.removeprefix("```json").removesuffix("```").strip())
+            decision = parse(data)
             state["cache"][key] = decision.model_dump(mode="json")
             save(self.path, state)
             return SimpleNamespace(output=decision)
