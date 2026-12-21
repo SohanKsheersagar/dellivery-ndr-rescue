@@ -12,7 +12,13 @@ from dellivery_ndr.eval import paced
 @pytest.fixture
 def pilot(tmp_path):
     path = tmp_path / "input.jsonl"
-    path.write_bytes(b"\n".join(paced.PILOT.read_bytes().splitlines()[:3]))
+    samples = [([], {"action": "no_reply"}),
+               (["parso subah", "haan"], {"action": "reattempt", "day_offset": 2, "slot": "morning"}),
+               ([], {"action": "no_reply"})]
+    path.write_text("\n".join(json.dumps(dict(
+        conversation_id=str(i), language="hinglish", brand="Demo", city="Pune",
+        reason_code="FUTURE_DELIVERY_REQUESTED", customer_turns=turns, gold=gold,
+    )) for i, (turns, gold) in enumerate(samples)))
     return path
 
 
