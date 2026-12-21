@@ -1,15 +1,14 @@
 """Opt-in Playwright test against a local app, Mumbai Bedrock and the TMS sandbox."""
 import argparse
 import os
-import secrets
-import time
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
 from playwright.sync_api import expect, sync_playwright
 
-BASE = "https://d2fx6o52qv8n2b.cloudfront.net/v1/"
+from sandbox import sandbox
+
 CASES = [
     ("COD_NOT_READY", "en"),
     ("FUTURE_DELIVERY_REQUESTED", "hinglish"),
@@ -17,21 +16,6 @@ CASES = [
     ("ADDRESS_ISSUE", "ta"),
     ("CUSTOMER_REFUSED", "en"),
 ]
-
-
-def sandbox(path, data=None, key=None):
-    headers = {}
-    if key:
-        headers["Authorization"] = "Bearer " + key
-    if data is not None:
-        headers["Idempotency-Key"] = secrets.token_hex(16)
-    for attempt in range(4):
-        response = httpx.request("GET" if data is None else "POST", BASE + path,
-                                 json=data, headers=headers, timeout=20)
-        if response.status_code < 500 and response.status_code != 429:
-            break
-        time.sleep(max(2**attempt, int(response.headers.get("Retry-After", 0))))
-    return response.raise_for_status().json()
 
 
 def seed(url, key):
