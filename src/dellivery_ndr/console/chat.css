@@ -1,0 +1,46 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #182e28;
+  background: #e7efeb;
+  --muted: #4d665e;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.chat {
+  width: min(100%, 650px);
+  height: min(820px, calc(100dvh - 40px));
+  display: flex;
+  flex-direction: column;
+  background: #f0f4ef;
+  border: 1px solid #cadbd3;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 55px #194b3220;
+}
+header { display: flex; align-items: center; gap: 13px; background: #174e40; color: #fff; padding: 17px 22px; }
+.mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #123e32; background: #c5f1db; font-weight: 850; font-size: 1.4rem; }
+h1, p { margin: 0; }
+h1 { font-size: 1.03rem; }
+header p { color: #d1eade; font-size: .8rem; margin-top: 3px; }
+.history { flex: 1; min-height: 0; overflow: auto; padding: 18px; background-image: radial-gradient(#68857634 1px, transparent 1px); background-size: 17px 17px; }
+.notice { margin: 0 auto 15px; width: fit-content; padding: 8px 12px; background: #fff; color: var(--muted); border-radius: 8px; font-size: .8rem; text-align: center; }
+.bubble { width: fit-content; max-width: 85%; padding: 9px 11px; margin-bottom: 12px; background: #fff; border: 1px solid #d6e2dc; border-radius: 11px 11px 11px 2px; }
+.bubble.customer { margin-left: auto; border-radius: 11px 11px 2px 11px; background: #d8f4e5; border-color: #c8e8d7; }
+.bubble small { display: block; margin-bottom: 4px; color: var(--muted); font-size: .69rem; }
+.bubble p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .94rem; line-height: 1.46; }
+.empty { text-align: center; font-size: .83rem; padding-top: 15px; color: var(--muted); }
+footer { background: #fff; border-top: 1px solid #d6e2dc; padding: 12px 16px; }
+form { display: flex; gap: 8px; align-items: flex-end; }
+textarea, button { border-radius: 9px; border: 1px solid #c8d8d0; padding: 10px 12px; font: inherit; }
+textarea { flex: 1; min-width: 0; min-height: 43px; max-height: 125px; resize: vertical; }
+button { color: #fff; background: #17684f; border-color: #17684f; font-weight: 650; cursor: pointer; }
+button:hover:not(:disabled) { background: #104a38; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid #17684f; outline-offset: 3px; }
+.hint { color: var(--muted); font-size: .76rem; margin-top: 7px; }
+.error { color: #942b39; }
+@media (max-width: 650px) {
+  body { padding: 0; }
+  .chat { height: 100dvh; border: 0; border-radius: 0; }
+}
