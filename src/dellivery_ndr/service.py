@@ -8,6 +8,7 @@ from .agent.language import detect_language
 from .agent.policy import handle_turn, is_stop, opening, reply
 from .brands import policy_for
 from .store import Store, contact_id, event, message, now, tenant
+from .timeline import merge_events
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
 from .types import Conversation, NdrEvent, Outcome, OutcomeAction
@@ -24,7 +25,7 @@ class Desk:
         self.keys = {tenant(key): key} if key else {}
         self.locks = defaultdict(asyncio.Lock)
 
-    async def start(self, ndr: NdrEvent, key: str, opted_out=False) -> Conversation:
+    async def start(self, ndr: NdrEvent, key: str, opted_out=False, shipment=None) -> Conversation:
         scope = tenant(key)
         self.keys[scope] = key
         contact = contact_id(key, ndr.customer.phone, ndr.awb)
@@ -43,7 +44,8 @@ class Desk:
                 reason=ndr.reason_code, language=detect_language("", ndr.customer.preferred_language),
                 created_at=now(), slots={"city": ndr.address.city},
             )
-            if ndr.attempted_at:
+            merge_events(c, shipment)
+            if ndr.attempted_at and not any(e["event"] == "TMS · Delivery failed" for e in c.timeline):
                 c.timeline.append({"at": ndr.attempted_at, "event": f"Delivery failed · {c.reason}"})
             event(c, f"NDR received · {c.reason}")
             if opted_out or contact in self.store.blocked:
@@ -127,7 +129,8 @@ class Desk:
             c.takeover = not silent
             self.store.save(c)
             return "" if silent else reply(c, "error")
-        _, replay = result
+        shipment, replay = result
+        merge_events(c, shipment)
         action = c.pending.action
         if not silent or not c.outcome:
             c.outcome = c.pending
