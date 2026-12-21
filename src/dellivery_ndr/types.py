@@ -167,7 +167,10 @@ class Conversation:
     takeover: bool = False
     created_at: str = ""
     resolved_at: str | None = None
-    tms_key: str = ""
+    tenant: str = ""
+    contact: str = ""
+    ndr_id: str = ""
+    timeline: list[dict[str, str]] = field(default_factory=list)
     # Free-form slots collected while the conversation runs.
     slots: dict[str, Any] = field(default_factory=dict)
 
