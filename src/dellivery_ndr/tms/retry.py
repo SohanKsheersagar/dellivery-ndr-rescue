@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import asyncio
 import random
+from json import JSONDecodeError
 from typing import Awaitable, Callable, TypeVar
 
-from .errors import TmsHttpError, is_retryable
+from .errors import TmsHttpError, TmsTimeout, is_retryable
 
 T = TypeVar("T")
 
 
 def backoff_s(attempt: int, base: float = 0.25, cap: float = 8.0) -> float:
-    """Exponential backoff with full jitter (50-150% of the exponential value)."""
+    """Exponential backoff with equal jitter (50-100% of the exponential value)."""
     exp = min(cap, base * (2 ** (attempt - 1)))
     return exp * (0.5 + random.random() * 0.5)
 
@@ -31,13 +32,13 @@ async def with_retry(
             if not is_retryable(err.status) or attempt == max_attempts:
                 raise
             wait = err.retry_after if err.retry_after else backoff_s(attempt)
-        except Exception as err:  # network error, timeout
+        except (TmsTimeout, TimeoutError, JSONDecodeError) as err:  # timeout or malformed JSON
             last = err
             if attempt == max_attempts:
                 raise
             wait = backoff_s(attempt)
         if on_retry:
-            on_retry(attempt, wait, str(last))
+            on_retry(attempt, wait, type(last).__name__)
         await asyncio.sleep(wait)
     raise last  # type: ignore[misc]
 

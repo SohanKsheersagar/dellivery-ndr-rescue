@@ -1,43 +1,29 @@
-"""Token-bucket rate limiter.
-
-The TMS allows 30 requests/minute per key and answers 429 + Retry-After when
-exceeded. We pace locally so we rarely see a 429, and also honour the server's
-Retry-After when one slips through.
-"""
-from __future__ import annotations
-
+"""Sliding 60-second request window, one instance per TMS key."""
 import asyncio
 import time
+from collections import deque
 
 
 class RateLimiter:
     def __init__(self, per_minute: int = 30) -> None:
-        self.per_minute = per_minute
-        self._tokens = float(per_minute)
-        self._last = time.monotonic()
-        self._lock = asyncio.Lock()
-
-    def _refill(self) -> None:
-        now = time.monotonic()
-        elapsed = (now - self._last) / 60.0
-        if elapsed > 0:
-            self._tokens = min(self.per_minute, self._tokens + elapsed * self.per_minute)
-            self._last = now
+        if not 1 <= per_minute <= 30:
+            raise ValueError("TMS_RATE_LIMIT must be between 1 and 30")
+        self.limit = per_minute
+        self.requests = deque()
+        self.resume_at = 0.0
 
     async def acquire(self) -> None:
-        """Block until a token is available, then consume it."""
-        async with self._lock:
-            while True:
-                self._refill()
-                if self._tokens >= 1:
-                    self._tokens -= 1
-                    return
-                wait = ((1 - self._tokens) / self.per_minute) * 60.0
-                await asyncio.sleep(max(0.02, wait))
+        while True:
+            now = time.monotonic()
+            while self.requests and self.requests[0] <= now - 60:
+                self.requests.popleft()
+            resume = self.resume_at
+            if len(self.requests) >= self.limit:
+                resume = max(resume, self.requests[0] + 60)
+            if resume <= now:
+                self.requests.append(now)
+                return
+            await asyncio.sleep(resume - now)
 
     async def penalize(self, seconds: float) -> None:
-        """Extend the cooldown after a 429 told us to wait."""
-        async with self._lock:
-            self._tokens = 0.0
-            self._last = time.monotonic() + seconds
-
+        self.resume_at = max(self.resume_at, time.monotonic() + seconds)
