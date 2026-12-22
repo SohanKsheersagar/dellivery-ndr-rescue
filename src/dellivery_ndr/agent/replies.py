@@ -4,36 +4,43 @@ from ..types import Conversation, Language, ReasonCode
 from .offers import restricted_offer
 
 _LANGS = (Language.EN, Language.HINGLISH, Language.HI, Language.TA)
+_GREETING = ("Hi! ", "Hi! ", "नमस्ते! ", "வணக்கம்! ")
+_OPENING_INTRO = (
+    "I'm Dellivery's delivery assistant. Your delivery didn't go through. ",
+    "Main Dellivery ka delivery assistant hoon. Aapki delivery nahi ho paayi. ",
+    "मैं Dellivery का डिलीवरी असिस्टेंट हूँ। आपकी डिलीवरी नहीं हो पाई। ",
+    "நான் Dellivery-யின் டெலிவரி உதவியாளர். உங்கள் டெலிவரி நிறைவடையவில்லை. ",
+)
 _COPY = {
     "CUSTOMER_NOT_REACHABLE": (
-        "Dellivery couldn't reach you with your parcel. When can we try again?",
-        "Dellivery se aapka parcel deliver nahi ho paya. Dobara kab aayein?",
-        "Dellivery से आपका संपर्क नहीं हो पाया। पार्सल फिर कब लाएँ?",
-        "Dellivery உங்களைத் தொடர்புகொள்ள முடியவில்லை. பார்சலை மீண்டும் எப்போது கொண்டு வரலாம்?",
+        "I can help arrange another delivery. When would be a good time to try again?",
+        "Main dobara delivery arrange kar sakta hoon. Dobara kab aayein?",
+        "मैं दोबारा डिलीवरी का इंतज़ाम कर सकता हूँ। पार्सल फिर कब लाएँ?",
+        "மீண்டும் டெலிவரி செய்ய உதவ முடியும். பார்சலை எப்போது கொண்டு வரலாம்?",
     ),
     "FUTURE_DELIVERY_REQUESTED": (
-        "Dellivery here. You asked for a later delivery. Which day and time work?",
-        "Dellivery se message hai. Aapne baad mein delivery maangi thi. Kaunsa din aur time theek hai?",
-        "आपने Dellivery से बाद में डिलीवरी माँगी थी। कौन सा दिन और समय ठीक रहेगा?",
-        "Dellivery பார்சலைப் பிறகு கொண்டு வரச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதியாக இருக்கும்?",
+        "I can help reschedule it. What day and time work for you?",
+        "Main delivery ka time badalne mein madad kar sakta hoon. Kaunsa din aur time theek rahega?",
+        "मैं डिलीवरी का समय बदलने में मदद कर सकता हूँ। कौन सा दिन और समय ठीक रहेगा?",
+        "டெலிவரி நேரத்தை மாற்ற உதவ முடியும். உங்களுக்கு எந்த நாள், எந்த நேரம் வசதியாக இருக்கும்?",
     ),
     "ADDRESS_ISSUE": (
-        "Dellivery couldn't find your address. Please send your house number, street, nearby landmark and 6-digit PIN.",
-        "Dellivery ko pata nahi mila. Ghar ka number, gali, paas ka landmark aur 6-digit PIN bhejiye.",
-        "Dellivery को पता नहीं मिला। मकान नंबर, गली, पास की निशानी और 6 अंकों का पिनकोड भेजें।",
-        "Dellivery உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை. வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு அனுப்பவும்.",
+        "I can help update the address. Could you send the house number, street, nearby landmark and 6-digit PIN?",
+        "Main pata update karne mein madad kar sakta hoon. Ghar ka number, gali, paas ka landmark aur 6-digit PIN bhej sakte hain?",
+        "मैं पता बदलने में मदद कर सकता हूँ। क्या आप मकान नंबर, गली, पास की निशानी और 6 अंकों का पिनकोड भेज सकते हैं?",
+        "முகவரியை மாற்ற உதவ முடியும். வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு ஆகியவற்றை அனுப்ப முடியுமா?",
     ),
     "CUSTOMER_REFUSED": (
-        "Dellivery here. Our courier recorded a refusal. Do you want another delivery attempt or a return to the sender?",
-        "Dellivery ko bataya gaya ki aapne parcel nahi liya. Dobara bhejein ya wapas karein?",
-        "Dellivery को बताया गया कि आपने पार्सल नहीं लिया। दोबारा लाएँ या वापस भेजें?",
-        "Dellivery பார்சலை நீங்கள் ஏற்கவில்லை எனப் பதிவாகியுள்ளது. மீண்டும் கொண்டு வரவா, திருப்பி அனுப்பவா?",
+        "I can help with the next step. Would you like us to try again or send the parcel back?",
+        "Main aage ki madad kar sakta hoon. Parcel dobara bhejein ya wapas kar dein?",
+        "मैं आगे की कार्रवाई में मदद कर सकता हूँ। पार्सल दोबारा लाएँ या वापस भेजें?",
+        "அடுத்து என்ன செய்வது என்பதில் உதவ முடியும். பார்சலை மீண்டும் கொண்டு வரவா, திருப்பி அனுப்பவா?",
     ),
     "COD_NOT_READY": (
-        "Dellivery couldn't collect cash for your parcel. Would you prefer to pay online or try delivery later?",
-        "Dellivery ko cash nahi mil paya. Online pay karenge ya baad mein delivery chahiye?",
-        "Dellivery को नकद भुगतान नहीं मिल पाया। ऑनलाइन भुगतान करेंगे या बाद में डिलीवरी चाहेंगे?",
-        "Dellivery பணத்தைப் பெற முடியவில்லை. ஆன்லைனில் செலுத்த விரும்புகிறீர்களா அல்லது பிறகு கொண்டு வரவா?",
+        "I can help with payment or delivery. Would you prefer to pay online or try delivery later?",
+        "Main payment ya delivery mein madad kar sakta hoon. Online payment karna chahenge ya baad mein delivery chahiye?",
+        "मैं भुगतान या डिलीवरी में मदद कर सकता हूँ। आप ऑनलाइन भुगतान करना चाहेंगे या बाद में डिलीवरी लेना चाहेंगे?",
+        "பணம் செலுத்தவோ டெலிவரி நேரத்தை மாற்றவோ உதவ முடியும். ஆன்லைனில் செலுத்த விரும்புகிறீர்களா அல்லது பிறகு கொண்டு வரவா?",
     ),
     "clarify": (
         "I can help with this delivery. Would you like another attempt, an address change, online payment or a return?",
@@ -179,7 +186,9 @@ def reply(c: Conversation, key: str) -> str:
     index = _LANGS.index(c.language)
     offer = restricted_offer(key, policy.allowed_actions, index, _COPY["handoff"][index])
     text = offer or _COPY[key][index]
-    tone_key = "opening" if isinstance(key, ReasonCode) else key
-    if policy.tone == "warm" and tone_key in _WARM:
-        return _WARM[tone_key][index] + text
+    if isinstance(key, ReasonCode):
+        greeting = _WARM["opening"] if policy.tone == "warm" else _GREETING
+        return greeting[index] + _OPENING_INTRO[index] + text
+    if policy.tone == "warm" and key in _WARM:
+        return _WARM[key][index] + text
     return text
