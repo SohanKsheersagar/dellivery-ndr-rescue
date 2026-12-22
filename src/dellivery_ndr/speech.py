@@ -1,16 +1,31 @@
-"""Local speech for sandbox reviewers. Audio and transcripts stay in memory."""
+"""Local speech and bundled reply recordings for sandbox reviewers."""
 import asyncio
+import json
 import os
 import sys
+import wave
 from array import array
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from .agent.replies import _COPY, _LANGS, _WARM
 from .service import TERMINAL
 
 WORKER = str(Path(__file__).with_suffix(".cjs"))
 MAX_BYTES = 16000 * 2 * 15
+CACHE_ENTRIES = 16
+CACHE_AUDIO_BYTES = 2 * 1024 * 1024
+# Only reviewed reply copy can share synthesized audio across conversations.
+CACHEABLE = {
+    (language, prefix + texts[index])
+    for index, language in enumerate(_LANGS)
+    for key, texts in _COPY.items()
+    if "{" not in texts[index]
+    for prefix in ("", _WARM.get("opening" if key.isupper() else key, ("",) * 4)[index])
+}
 
 
 def eligible(desk, c):
@@ -19,11 +34,42 @@ def eligible(desk, c):
 
 
 async def speech(home, operation, language, data):
+    if operation == "speak":
+        if language in ("hi", "hinglish"):
+            path = Path(home) / "kajal" / (sha256(data).hexdigest() + ".wav")
+            try:
+                audio = path.read_bytes()
+                if audio:
+                    return audio
+            except OSError:
+                pass
+        elif language == "ta":
+            try:
+                return await piper(home, data)
+            except (HTTPException, OSError, ValueError, KeyError, TypeError, wave.Error):
+                pass
     if operation == "speak" and language != "en":
         args = ["espeak-ng", "-v", "hi" if language == "hinglish" else language,
                 "--stdout", "--stdin"]
     else:
         args = ["node", WORKER, operation, "hi" if language == "hinglish" else language]
+    return await run_worker(home, args, data)
+
+
+async def piper(home, data):
+    model = Path(home, "tamil.onnx").resolve()
+    if not model.is_file():
+        raise FileNotFoundError(model)
+    rate = json.loads(model.with_suffix(".onnx.json").read_text())["audio"]["sample_rate"]
+    pcm = await run_worker(home, ["piper", "--model", str(model), "--output-raw"], data)
+    output = BytesIO()
+    with wave.open(output, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        wav.writeframes(pcm)
+    return output.getvalue()
+
+
+async def run_worker(home, args, data):
     try:
         process = await asyncio.create_subprocess_exec(
             *args, cwd=home, env={"PATH": os.environ["PATH"], "HOME": str(home)},
@@ -45,6 +91,7 @@ async def speech(home, operation, language, data):
 def routes(get_desk, find, home):
     router = APIRouter(prefix="/api/chat/{id}")
     gate = asyncio.Lock()
+    cache = {}
 
     async def run(c, operation, data):
         if gate.locked():
@@ -89,9 +136,17 @@ def routes(get_desk, find, home):
         last = c.messages[-1]
         if last.role != "agent" or last.at != at:
             raise HTTPException(409)
-        result = await run(c, "speak", last.text.encode())
-        if last is not c.messages[-1]:
-            raise HTTPException(409)
+        key = (c.language, last.text)
+        if key in cache:
+            result = cache[key]
+        else:
+            result = await run(c, "speak", last.text.encode())
+            if last is not c.messages[-1]:
+                raise HTTPException(409)
+            if key in CACHEABLE and len(result) <= CACHE_AUDIO_BYTES:
+                if len(cache) == CACHE_ENTRIES:
+                    del cache[next(iter(cache))]
+                cache[key] = result
         return Response(result, media_type="audio/wav")
 
     return router
