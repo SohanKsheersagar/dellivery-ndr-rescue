@@ -1,6 +1,5 @@
 import json
 import wave
-from hashlib import sha256
 from io import BytesIO
 from unittest.mock import AsyncMock
 
@@ -83,20 +82,6 @@ def test_personalized_address_audio_is_not_shared_or_cached(monkeypatch):
         params = {"at": c.messages[-1].at}
         assert client.get(PATH + "/speak", params=params).content == b"first"
         assert client.get(PATH + "/speak", params=params).content == b"second"
-
-
-@pytest.mark.parametrize("language", [Language.HI, Language.HINGLISH])
-async def test_kajal_recordings_use_exact_reply_bytes(tmp_path, monkeypatch, language):
-    worker = AsyncMock(return_value=b"fallback")
-    monkeypatch.setattr("dellivery_ndr.speech.run_worker", worker)
-    data = "नमस्ते".encode()
-    folder = tmp_path / "kajal"
-    folder.mkdir()
-    (folder / (sha256(data).hexdigest() + ".wav")).write_bytes(b"prebuilt")
-    assert await speech(tmp_path, "speak", language, data) == b"prebuilt"
-    worker.assert_not_awaited()
-    assert await speech(tmp_path, "speak", language, data + b"!") == b"fallback"
-    assert worker.await_args.args[1][:3] == ["espeak-ng", "-v", "hi"]
 
 
 async def test_tamil_piper_produces_wav_and_falls_back(tmp_path, monkeypatch):

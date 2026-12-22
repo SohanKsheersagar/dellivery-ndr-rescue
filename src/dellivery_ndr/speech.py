@@ -5,12 +5,12 @@ import os
 import sys
 import wave
 from array import array
-from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from . import kajal
 from .agent.replies import _COPY, _LANGS, _WARM
 from .service import TERMINAL
 
@@ -34,20 +34,11 @@ def eligible(desk, c):
 
 
 async def speech(home, operation, language, data):
-    if operation == "speak":
-        if language in ("hi", "hinglish"):
-            path = Path(home) / "kajal" / (sha256(data).hexdigest() + ".wav")
-            try:
-                audio = path.read_bytes()
-                if audio:
-                    return audio
-            except OSError:
-                pass
-        elif language == "ta":
-            try:
-                return await piper(home, data)
-            except (HTTPException, OSError, ValueError, KeyError, TypeError, wave.Error):
-                pass
+    if operation == "speak" and language == "ta":
+        try:
+            return await piper(home, data)
+        except (HTTPException, OSError, ValueError, KeyError, TypeError, wave.Error):
+            pass
     if operation == "speak" and language != "en":
         args = ["espeak-ng", "-v", "hi" if language == "hinglish" else language,
                 "--stdout", "--stdin"]
@@ -97,7 +88,11 @@ def routes(get_desk, find, home):
         if gate.locked():
             raise HTTPException(429, "Speech is busy. Try again shortly.")
         async with gate:
-            result = await speech(home, operation, c.language, data)
+            result = None
+            if operation == "speak":
+                result = await kajal.synthesize(get_desk().store.db, c, data.decode())
+            if not result:
+                result = await speech(home, operation, c.language, data)
         if not eligible(get_desk(), c):
             raise HTTPException(409, "Call ended")
         return result
