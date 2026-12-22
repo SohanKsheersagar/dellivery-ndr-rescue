@@ -1,5 +1,16 @@
 # Pilot verification and walkthrough
 
+## Branch update: reliable context agent
+
+- Architecture: `pydantic-graph` turn pipeline (`graph.py`), structural PII scrubbing (`pii.py`, `privacy.py`), non-PII parcel snapshot (`parcel.py`, 60s TTL refresh in `service.py`), expanded `Question.subject` with `out_of_scope` polite decline, grounded numeric/promise guard & anti-repetition check (`guards.py`), 6-turn rolling memory, `PROMPT_VERSION="v3"`, `LiveGemini` + `FallbackAgent` + `select_agent` (`providers.py`), Bedrock retry/backoff + `MAX_TOKENS=220` + fixed `CallLedger` (`llm_cache.py`, `bedrock.py`), `kajal.py` NULL-cache/budget-leak fix, `GET /healthz`, and free-text ops replies during takeover (`ops.py`, `desk-detail.js`).
+- Verified results:
+  - `pytest`: **212 passed** (1 pre-existing `PydanticAIDeprecationWarning` for `httpx.AsyncClient` on `GoogleProvider`)
+  - 300-case offline replay (`eval/run.py`): **300/300 (100.0%)**
+  - Contextual 24-case suite (`eval/contextual.py`, offline): **12/24 (50.0%)**, `pii_leaks=0`, `oos=0/6` (mock `dialogue=True` test: 24/24)
+  - Contextual 24-case suite (`gemini-3.5-flash-lite`, `PROMPT_VERSION="v3"`): **23/24 (95.8%)**, `lang=100.0%`, `oos=5/6`, `repeats=0`, `pii_leaks=0`, `p50=4522ms`, `p95=13363ms`, `attempts=26`, `cache_hits=1`, `failed_attempts=1` (`oos_ta` transient error at `1145ms`), `reported_tokens=19936` (~720 in / ~80 out per successful call). Note: Hindi `oos_hi` once mixed Latin characters inside Devanagari (`माaf करें`).
+  - Live hosted TMS sandbox (`scripts/verify_sandbox.py --live` with `LLM_PROVIDER=gemini`): **5/5 passed in 19s** (`reattempt` hinglish `2026-12-23 evening`, `address` en, `rto` hi, `prepaid` ta, `stop` en; exactly `new_events=1` each).
+  - AWS Bedrock (`qwen.qwen3-next-80b-a3b-instruct`, `ap-south-1`): live check could not complete because `AWS_BEARER_TOKEN_BEDROCK` in `.env` returned `401 Signature expired` (`20261222T062230Z`). Serialized request body verified at `5750` bytes (under `8192`). Re-run `PYTHONPATH=src .venv/bin/python -m dellivery_ndr.eval.contextual --provider bedrock` after refreshing the token.
+
 On 22 December 2026 IST the local release passed 111 automated tests and
 five live sandbox scenarios, plus an end-to-end Chrome payment flow. The
 [final desk](browser/results.png) shows ten synthetic chats, six resolutions,

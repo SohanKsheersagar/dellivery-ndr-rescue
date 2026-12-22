@@ -19,18 +19,44 @@ from .privacy import public_message
 
 # Cue -> landmark follows the cue?
 LANDMARK_CUES: tuple[tuple[str, bool], ...] = (
-    (r"\bnear\b", True),
-    (r"\bopposite\b", True),
-    (r"\bbehind\b", True),
-    (r"\bbeside\b", True),
-    (r"\blandmark\b", True),
+    (r"\b(?:in\s+front\s+of|next\s+to|near|opposite|behind|beside|landmark)\b", True),
+    (r"\bopp\.?(?!\w)", True),
     (r"\bके पास\s*$", False),
-    (r"\bke\s+paas\s*$", False),
-    (r"\bpaas\s*$", False),
+    (r"\b(?:ke\s+)?(?:paas|saamne|peeche)\s*$", False),
     (r"(?<!\S)அருகில்(?!\S)", False),
-    (r"\barukil\b", False),
-    (r"\baruke\b", False),
+    (r"\b(?:pakkathula|arukil|aruke|aruge)\b", False),
     (r"\bकु पास\b", False),
+)
+
+_CITIES = (
+    "new delhi,navi mumbai,greater noida,bengaluru,bangalore,mumbai,delhi,pune,hyderabad,"
+    "chennai,kolkata,ahmedabad,jaipur,lucknow,surat,nagpur,indore,thane,bhopal,visakhapatnam,"
+    "patna,vadodara,ghaziabad,ludhiana,agra,nashik,faridabad,meerut,rajkot,varanasi,srinagar,"
+    "aurangabad,dhanbad,amritsar,prayagraj,allahabad,ranchi,howrah,coimbatore,jabalpur,gwalior,"
+    "vijayawada,jodhpur,madurai,raipur,kota,chandigarh,guwahati,solapur,mysuru,mysore,"
+    "tiruchirappalli,trichy,bareilly,gurugram,gurgaon,noida,kochi,thiruvananthapuram,"
+    "bhubaneswar,salem,mangaluru,mangalore,dehradun,udaipur"
+).split(",")
+_CITY_SET = frozenset(_CITIES)
+_TRAILING_CITY_RE = re.compile(r"\b(" + "|".join(re.escape(c) for c in _CITIES) + r")\s*$", re.I)
+_NON_CITY = frozenset({
+    "library", "school", "temple", "atm", "mall", "hospital", "station", "bank",
+    "market", "church", "mosque", "mandir", "masjid", "college", "office", "store",
+    "shop", "bakery", "hotel", "pump", "metro", "gate", "circle", "stop", "stand",
+})
+_STREET_KW = re.compile(
+    r"\b(?:nagar|society|apartments?|apt|tower|block|sector|colony|enclave|vihar|puram"
+    r"|street|road|rd|lane|gali|marg|main|cross|residency|heights|villa|village|gram"
+    r"|chowk|bazaar|layout|park|garden|phase)\b",
+    re.I,
+)
+_NON_ADDR_RE = re.compile(
+    r"\?|\b(?:who|what|when|where|why|how|which|kya|kaun|kon|kab|kitna|kaise|kidhar|kahan|kyun"
+    r"|enna|eppadi|eppo|enga|yaar|yaaru|can\s+you|could\s+you|is\s+this|are\s+you|tell\s+me|explain"
+    r"|cancel|return|rto|prepaid|online|stop|tomorrow|today|kal|aaj|naalai|refund|discount"
+    r"|weather|joke|code|hello|hey|hi)\b"
+    r"|क्या|कौन|कब|कैसे|कहाँ|क्यों|என்ன|எப்படி|யார்|எங்கே|ஏன்",
+    re.I,
 )
 
 # Prefixes that introduce the address body.
@@ -84,6 +110,35 @@ def split_landmark(segments: list[str]) -> tuple[str, str | None]:
     return ", ".join(part for part in segments if part).strip(" ,،-:"), None
 
 
+def has_street_detail(line1: str) -> bool:
+    """True when line1 has a house/flat number or an Indian street/locality keyword."""
+    cleaned = line1.strip()
+    return bool(cleaned and not re.fullmatch(r"\d{4,}", cleaned) and (re.search(r"\d", cleaned) or _STREET_KW.search(cleaned)))
+
+
+def _extract_city(segments: list[str], has_pin: bool, fallback: str) -> tuple[list[str], str]:
+    if not segments:
+        return segments, fallback
+    last = segments[-1]
+    if last.lower() in _CITY_SET:
+        return segments[:-1], last.title()
+    for idx in range(len(segments) - 1, 0, -1):
+        if segments[idx].lower() in _CITY_SET:
+            return segments[:idx] + segments[idx + 1:], segments[idx].title()
+    if match := _TRAILING_CITY_RE.search(last):
+        prefix = last[:match.start()].strip(" ,،-:")
+        if prefix:
+            return [*segments[:-1], prefix], match.group(1).title()
+    if (
+        has_pin and len(segments) >= 2 and not re.search(r"\d", last) and not has_street_detail(last)
+        and not any(re.search(cue, last.lower()) for cue, _ in LANDMARK_CUES)
+        and re.fullmatch(r"[A-Za-z][A-Za-z .'-]{1,28}", last) and len(last.split()) <= 3
+        and not any(word in _NON_CITY for word in last.lower().split())
+    ):
+        return segments[:-1], last.title()
+    return segments, fallback
+
+
 def parse_address(text: str, city: str = "") -> Address:
     """Parse a customer-supplied address out of free-form text."""
     cleaned = text.strip()
@@ -101,35 +156,31 @@ def parse_address(text: str, city: str = "") -> Address:
         cleaned = stripped
     cleaned = FILLER.sub("", cleaned).lstrip(" ,.,।")
 
-    segments = [seg.strip(" ,،-:") for seg in cleaned.split(",")]
-    segments = [seg for seg in segments if seg]
+    segments = [seg.strip(" ,،-:") for seg in cleaned.split(",") if seg.strip(" ,،-:")]
+    segments, resolved_city = _extract_city(segments, bool(pincode), city)
     line1, landmark = split_landmark(segments)
-    return Address(line1=line1, landmark=landmark, city=city, pincode=pincode or "")
+    return Address(line1=line1, landmark=landmark, city=resolved_city, pincode=pincode or "")
 
 
 def split_turn(text: str, pending: Address | None, address_issue: bool) -> tuple[str, str]:
     """Separate local address fields from the part that needs semantic reasoning."""
     parts = parse_address(text)
     pin = PINCODE_RE.search(text)
-    # Never treat a question as a free-form street or landmark, even mid-collection.
     if pin:
         before, after = text[:pin.start()], text[pin.end():]
         tail = re.sub(r"^[\s.,;:–—-]*(?:(?:and|but|aur|और|மற்றும்)\s+)?", "", after, flags=re.I)
         if tail and public_message(tail) and ("?" in tail or len(tail.split()) >= 3):
             prefix = before.strip(" ,.:")
-            # Keep a supplied street with the PIN, never its conversational prefix.
-            local = text[:pin.end()] if any(ch.isdigit() for ch in prefix) else pin.group()
+            local = text[:pin.end()] if has_street_detail(prefix) else pin.group()
             return local, tail
         if "?" in before and not after.strip(" ."):
             return pin.group(), before.split("?", 1)[0]
     digits = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)
-    if "?" in text and not pin and not re.search(r"\d", digits):
+    if ("?" in text or _NON_ADDR_RE.search(text)) and not pin and not parts.landmark:
         return "", text
     if pin or parts.landmark or (re.search(r"\d", digits) and (pending or address_issue or "," in text)):
         return text, ""
-    if pending and pending.line1 and not pending.landmark and "?" not in text:
-        # Only take a bare landmark when the message is not conversational.
-        clean = public_message(text)
-        if not clean or "[redacted]" in clean and len(clean.split()) <= 2:
+    if pending and not _NON_ADDR_RE.search(text) and 1 <= len(text.split()) <= 10:
+        if not pending.line1 or not pending.landmark or not pending.city:
             return text, ""
     return "", text

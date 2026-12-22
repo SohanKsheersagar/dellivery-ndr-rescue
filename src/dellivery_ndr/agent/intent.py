@@ -54,24 +54,51 @@ def is_stop(text: str) -> bool:
     ))
 
 
+_SEVERE_ABUSE = re.compile(
+    r"\b(?:fuck\w*|bastard|chutiya|madarchod|behenchod|bhosdike|harami|kutta|kamina|gandu)\b"
+    r"|go to hell|चूतिया|हरामी|मादरचोद|बहनचोद|भोसड़ी|தேவடியா|புண்டை|சூத்து",
+    re.I,
+)
+_MILD_ABUSE = re.compile(
+    r"\b(?:idiots?|useless|stupid|pagal|bakwaas|bekaar|bakwas)\b"
+    r"|बेकार|बकवास|पागल|முட்டாள்|பயனற்ற|தொல்லை செய்யாத",
+    re.I,
+)
+_ACTION_CUE = re.compile(
+    r"\b(?:tomorrow|today|kal|aaj|naalai|morning|afternoon|evening|subah|dopahar|shaam"
+    r"|deliver|send|bhej|reschedule|address|prepaid|online|return|rto|pin(?:code)?|landmark)\b"
+    r"|\b\d{1,2}\s*(?:am|pm|baje)\b",
+    re.I,
+)
+_NEGATION_RE = re.compile(
+    r"\b(?:don't|do not|dont|never) (?:cancel|return|send back|reschedule|switch|pay)"
+    r"|(?:not|no|already paid|don't want) (?:prepaid|online|to pay|a return)"
+    r"|cancel mat|रद्द मत|ரத்து செய்ய வேண்டாம்",
+    re.I,
+)
+_POSITIVE_CUE = re.compile(
+    r"\b(?:deliver|tomorrow|today|kal|aaj|naalai|morning|afternoon|evening|subah|dopahar|shaam"
+    r"|address|prepaid|online|bhej|send|reschedule)\b|\b\d{1,2}\s*(?:am|pm|baje)\b",
+    re.I,
+)
+
+
 def safety_intent(text: str) -> str | None:
     """Only local vetoes. None of these outcomes can authorize a write."""
-    if re.search(
-        r"\b(?:idiots?|useless|fuck\w*|bastard|stupid|pagal|bakwaas|bekaar|chutiya)\b"
-        r"|go to hell|बेकार|बकवास|पागल|முட்டாள்|பயனற்ற|தொல்லை செய்யாத",
-        text,
-    ):
+    if _SEVERE_ABUSE.search(text):
+        return "close_politely"
+    if _MILD_ABUSE.search(text) and not _ACTION_CUE.search(text):
         return "close_politely"
     if re.search(
         r"discount|refund|cashback|free (?:delivery|shipping)|coupon|chhoot|%|छूट|मुफ़?्त"
         r"|रिफंड|पैसे वापस|தள்ளுபடி|இலவச|பணத்தைத் திருப்ப",
         text,
+        re.I,
     ):
         return "no_promise"
-    if re.search(r"\b(?:don't|do not|dont|never) (?:cancel|return|send back|reschedule|switch|pay)"
-                 r"|(?:not|no|already paid|don't want) (?:prepaid|online|to pay|a return)"
-                 r"|cancel mat|रद्द मत|ரத்து செய்ய வேண்டாம்", text):
-        return "redirect"
+    if _NEGATION_RE.search(text):
+        remainder = _NEGATION_RE.sub(" ", text)
+        return None if _POSITIVE_CUE.search(remainder) else "redirect"
     return None
 
 

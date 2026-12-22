@@ -1,20 +1,28 @@
 """Serialize customer, operator and reminder actions for each contact."""
 import asyncio
+import re
 import secrets
 from collections import defaultdict
 from datetime import datetime, timezone
 
 from .agent.language import detect_language
+from .agent.parcel import build_parcel_snapshot, parcel_stale, sync_parcel
 from .agent.policy import assign_manual, handle_turn, is_stop, opening, reply
 from .brands import policy_for
 from .store import Store, contact_id, event, message, now, tenant
 from .timeline import merge_events
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
-from .types import Conversation, NdrEvent, Outcome, OutcomeAction
+from .types import Conversation, NdrEvent, Outcome, OutcomeAction, Shipment
 from .writeback import ExpiredDate, serviceable, write
 
 TERMINAL = {"done", "closed", "opted_out"}
+_REFRESH_RE = re.compile(r"\b(?:paid|payment|status|where(?:\s+is|\s*'s)?\s+(?:my\s+)?(?:order|parcel|shipment|delivery))\b|भुगतान|स्थिति|பணம்|நிலை", re.I)
+
+
+def _suppress_opt_out(c: Conversation) -> None:
+    c.phase, c.pending, c.takeover = "opted_out", None, False
+    event(c, "TMS opt-out · contact suppressed")
 
 
 class Desk:
@@ -35,17 +43,17 @@ class Desk:
         async with self.locks[contact]:
             existing = self.store.index.get((scope, ndr.ndr_id or ndr.awb))
             if existing:
-                if opted_out and existing.contact not in self.store.blocked:
-                    existing.phase = "opted_out"
-                    existing.pending = None
-                    event(existing, "TMS opt-out · contact suppressed")
+                opt = opted_out and existing.contact not in self.store.blocked
+                if opt:
+                    _suppress_opt_out(existing)
+                if sync_parcel(existing, ndr, shipment, now()) or opt:
                     self.store.save(existing)
                 return existing
             c = Conversation(
-                id=secrets.token_urlsafe(24), tenant=scope, contact=contact,
-                awb=ndr.awb, ndr_id=ndr.ndr_id or ndr.awb, brand=ndr.brand,
-                reason=ndr.reason_code, language=detect_language("", ndr.customer.preferred_language),
-                created_at=now(), slots={"city": ndr.address.city},
+                id=secrets.token_urlsafe(24), tenant=scope, contact=contact, awb=ndr.awb,
+                ndr_id=ndr.ndr_id or ndr.awb, brand=ndr.brand, reason=ndr.reason_code,
+                language=detect_language("", ndr.customer.preferred_language), created_at=now(),
+                slots={"city": ndr.address.city, "parcel": build_parcel_snapshot(ndr, shipment), "parcel_synced_at": now()},
             )
             merge_events(c, shipment)
             if ndr.attempted_at and not any(e["event"] == "TMS · Delivery failed" for e in c.timeline):
@@ -58,6 +66,22 @@ class Desk:
                 message(c, "agent", opening(c))
             self.store.save(c)
             return c
+
+    async def refresh_parcel(self, c: Conversation, force: bool = False) -> bool:
+        if c.tenant not in self.keys or not parcel_stale(c, force):
+            return False
+        try:
+            shipment = await self.tms.get_shipment(c.awb, self.keys[c.tenant])
+        except (TmsError, ValueError, KeyError):
+            return False
+        if not isinstance(shipment, Shipment):
+            return False
+        sync_parcel(c, None, shipment, now())
+        merge_events(c, shipment)
+        if getattr(shipment, "opted_out", False) and (c.phase != "opted_out" or c.contact not in self.store.blocked):
+            _suppress_opt_out(c)
+        self.store.save(c)
+        return True
 
     async def receive(self, c: Conversation, text: str) -> str:
         async with self.locks[c.contact]:
@@ -78,9 +102,8 @@ class Desk:
                 c.pending = None
                 c.phase = "collecting"
             if c.takeover or c.phase == "ready":
-                message(c, "customer", text)
-                self.store.save(c)
-                return ""
+                message(c, "customer", text); self.store.save(c); return ""
+            await self.refresh_parcel(c, force=bool(_REFRESH_RE.search(text)))
             answer = await handle_turn(self.agent, c, text)
             message(c, "customer", text)
             if c.phase == "ready":
@@ -89,12 +112,10 @@ class Desk:
                 answer = await self.commit(c)
             elif c.phase == "confirming" and c.pending and c.pending.address:
                 try:
-                    pin = c.pending.address.pincode
-                    if not await serviceable(self.tms, pin, self.keys[c.tenant]):
+                    if not await serviceable(self.tms, c.pending.address.pincode, self.keys[c.tenant]):
                         answer = self.reject_pin(c)
                 except (TmsError, KeyError, ValueError):
-                    c.takeover = True
-                    c.phase = "collecting"
+                    c.takeover, c.phase = True, "collecting"
                     event(c, "Pincode lookup failed · ops needed")
                     answer = reply(c, "error")
             if c.phase == "closed":
@@ -122,9 +143,7 @@ class Desk:
             if result is None:
                 return self.reject_pin(c)
         except ExpiredDate:
-            c.pending.date = None
-            c.phase = "collecting"
-            c.takeover = False
+            c.pending.date, c.phase, c.takeover = None, "collecting", False
             event(c, "Delivery date expired · new confirmation required")
             return reply(c, "day")
         except (TmsError, ValueError, KeyError):

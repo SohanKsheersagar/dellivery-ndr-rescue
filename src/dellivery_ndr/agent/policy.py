@@ -6,11 +6,10 @@ from zoneinfo import ZoneInfo
 from ..brands import policy_for
 from ..store import event
 from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
-from .address import find_pincode, parse_address, split_turn
-from .parcel import identify
+from .address import find_pincode, has_street_detail, parse_address
 from .dates import parse_slot, positive_timing, reattempt_date, requested_date
-from .dialogue import conversational
-from .gemini import Decision, interpret
+from .gemini import Decision
+from .graph import run_turn
 from .intent import intent_for, is_stop, safety_intent
 from .language import detect_language
 from .replies import reply
@@ -48,18 +47,35 @@ def _collect_address(c: Conversation, text: str) -> str:
     parts = parse_address(text)
     if parts.pincode:
         address.pincode = parts.pincode
+    if parts.city:
+        address.city = parts.city
     if parts.landmark:
         address.landmark = parts.landmark
-    if re.search(r"\d", parts.line1) and not re.fullmatch(r"\d{4,}", parts.line1):
+    has_both = bool((address.landmark or parts.landmark) and (address.pincode or parts.pincode))
+    if parts.line1 and (
+        has_street_detail(parts.line1)
+        or (not address.line1 and has_both and not re.fullmatch(r"\d+", parts.line1))
+    ):
         address.line1 = parts.line1
-    elif address.line1 and not address.landmark and parts.line1 and not parts.pincode:
+    elif (
+        address.line1 and not address.landmark and parts.line1
+        and not parts.pincode and not re.fullmatch(r"\d{4,}", parts.line1)
+    ):
         address.landmark = parts.line1
+    elif (
+        not address.city and address.line1 and address.landmark and address.pincode
+        and parts.line1 and not parts.city and not parts.landmark and not parts.pincode
+        and not has_street_detail(parts.line1)
+    ):
+        address.city = parts.line1
     if not address.line1:
         return reply(c, "street")
     if not address.landmark:
         return reply(c, "landmark")
     if not address.pincode:
         return reply(c, "invalid_pin")
+    if not address.city:
+        return reply(c, "city")
     c.phase = "confirming"
     summary = ", ".join(filter(None, (address.line1, address.landmark, address.city, address.pincode)))
     return reply(c, "confirm_address_update").format(address=summary)
@@ -103,42 +119,7 @@ def _normalize(text: str) -> str:
 
 
 async def handle_turn(agent, c: Conversation, text: str) -> str:
-    normalized = _normalize(text)
-    if not agent or is_stop(text) or _YES.fullmatch(normalized) or _NO.fullmatch(normalized):
-        return respond(c, text)
-
-    if guard := safety_intent(normalized):
-        c.language = detect_language(text, c.language)
-        return _reset(c, guard)
-
-    address = c.pending.address if c.pending else None
-    fields, question = split_turn(text, address, c.reason == ReasonCode.ADDRESS_ISSUE)
-    if fields:
-        local = Decision(language=detect_language(text, c.language), intent="address_update")
-        next_step = respond(c, fields, local)
-        if not question or c.takeover:
-            return next_step
-        # The customer has not seen the proposed address. A yes must not commit it.
-        c.phase = "collecting"
-        text = question
-    if re.search(r"\d", re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)):
-        return _reset(c, "redirect")
-
-    decision = await interpret(agent, c, text, _today(c))
-    if decision and decision.intent == "identify":
-        return identify(c, decision.language)
-    if decision and decision.intent == "chat":
-        if answer := conversational(c, decision):
-            return answer
-        decision = None
-    if decision is None or decision.intent == "handoff":
-        if decision:
-            c.language = decision.language
-        c.pending = None
-        c.phase = "collecting"
-        c.takeover = True
-        return reply(c, "handoff")
-    return respond(c, "" if decision.intent == "address_update" else text, decision)
+    return await run_turn(agent, c, text)
 
 
 def respond(c: Conversation, text: str, decision: Decision | None = None) -> str:
@@ -160,6 +141,11 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
             return _collect_date(c, None, None)
         return _reset(c, "redirect")
     if _NO.fullmatch(normalized):
+        if c.phase == "confirming" and c.pending:
+            c.pending = None
+            c.slots["intent"] = "redirect"
+            c.phase = "collecting"
+            return reply(c, "change_what")
         return _reset(c, "redirect")
 
     c.language = decision.language if decision else detect_language(text, c.language)

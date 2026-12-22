@@ -63,8 +63,11 @@ function renderQueue() {
 function renderMetrics(metrics) {
   byId("provider").textContent = metrics.provider;
   const usage = metrics.usage;
-  byId("usage").textContent = usage
-    ? `${usage.attempts}/${usage.limit} calls · ${usage.reported_tokens} tokens` : "";
+  const parts = usage ? [`${usage.attempts ?? 0}/${usage.limit ?? 0} calls`, `${usage.reported_tokens ?? 0} tokens`] : [];
+  if (usage?.cache_hits) parts.push(`${usage.cache_hits} cached`);
+  if (usage?.failed_attempts) parts.push(`${usage.failed_attempts} failed`);
+  if (usage?.fallbacks) parts.push(`${usage.fallbacks} fallback`);
+  byId("usage").textContent = parts.join(" · ");
   byId("contacted").textContent = metrics.contacted;
   byId("resolved").textContent = metrics.resolved;
   byId("rescued_pct").textContent = metrics.rescued_pct + "%";

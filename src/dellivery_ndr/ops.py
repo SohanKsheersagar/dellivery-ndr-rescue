@@ -7,9 +7,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .agent.bedrock import LiveBedrock
 from .agent.gemini import provider_name
 from .agent.policy import opening, reply
 from .brands import policy_for
@@ -20,7 +19,8 @@ from .types import Conversation, OutcomeAction
 
 
 class Command(BaseModel):
-    action: Literal["takeover", "resume", "clarify", "opening", "handoff", "retry"] = "takeover"
+    action: Literal["takeover", "resume", "clarify", "opening", "handoff", "retry", "reply"] = "takeover"
+    text: str | None = Field(default=None, max_length=1000)
 
 
 def summary(c: Conversation):
@@ -63,8 +63,9 @@ def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False)
         desk = get_desk()
         result = metrics(desk.store.chats.values(), cost)
         result["provider"] = provider_name(desk.agent) if desk.agent else "Offline"
-        if isinstance(desk.agent, LiveBedrock):
+        if hasattr(desk.agent, "usage"):
             result["usage"] = desk.agent.usage()
+        if hasattr(desk.agent, "estimated_usd"):
             usd = desk.agent.estimated_usd()
             if not cost and usd is not None and result["rescued"]:
                 result["cost_per_rescue"] = round(usd * usd_inr / result["rescued"], 6)
@@ -107,6 +108,13 @@ def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False)
                 raise HTTPException(409, "No pending write")
             elif action == "resume":
                 c.takeover = False
+            elif action == "reply":
+                clean = (command.text or "").strip()
+                if not clean:
+                    raise HTTPException(422, "Reply text required")
+                c.pending = None
+                c.phase = "collecting"
+                message(c, "ops", clean)
             else:
                 c.pending = None
                 c.phase = "collecting"

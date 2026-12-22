@@ -37,6 +37,11 @@ def wav(pcm):
     return stream.getvalue()
 
 
+def _release(db, digest):
+    with db:
+        db.execute("DELETE FROM kajal WHERE digest=? AND audio IS NULL", (digest,))
+
+
 async def synthesize(db, c, text):
     endpoint = os.getenv("KAJAL_URL")
     key = os.getenv("KAJAL_KEY")
@@ -45,9 +50,10 @@ async def synthesize(db, c, text):
     digest = hashlib.sha256(("Kajal-hi-IN-v1:" + text).encode()).hexdigest()
     db.execute("CREATE TABLE IF NOT EXISTS kajal (digest TEXT PRIMARY KEY, chars INTEGER, audio BLOB)")
     with db:
-        cached = db.execute("SELECT audio FROM kajal WHERE digest=?", (digest,)).fetchone()
+        cached = db.execute("SELECT audio FROM kajal WHERE digest=? AND audio IS NOT NULL", (digest,)).fetchone()
         if cached:
             return cached[0]
+        db.execute("DELETE FROM kajal WHERE digest=? AND audio IS NULL", (digest,))
         row = db.execute("INSERT INTO kajal(digest, chars) SELECT ?, ? WHERE "
                          "(SELECT coalesce(sum(chars),0) FROM kajal) + ? <= ?",
                          (digest, len(text), len(text), CHARACTER_LIMIT))
@@ -59,10 +65,12 @@ async def synthesize(db, c, text):
                 "x-api-key": key, "accept": "audio/pcm"})
             response.raise_for_status()
     except httpx.HTTPError:
+        _release(db, digest)
         return None
     pcm = response.content
     if (not response.headers.get("content-type", "").startswith("audio/pcm")
             or len(pcm) % 2 or not 1600 <= len(pcm) <= 1_600_000):
+        _release(db, digest)
         return None
     audio = wav(pcm)
     with db:

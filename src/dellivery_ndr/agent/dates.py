@@ -16,11 +16,16 @@ from zoneinfo import ZoneInfo
 from ..types import Slot
 
 DAY_OFFSETS: list[tuple[str, int]] = [
+    (r"\b(?:in\s+3\s+days?|after\s+3\s+days?|3\s+days?\s+later)\b", 3),
+    (r"\bteen\s+din\s+baad\b|तीन\s+दिन\s+बाद", 3),
     (r"day\s*after\s*tomorrow", 2),
+    (r"\b(?:in\s+2\s+days?|after\s+2\s+days?|2\s+days?\s+later)\b", 2),
+    (r"\bdo\s+din\s+baad\b|दो\s+दिन\s+बाद", 2),
     (r"\bparson?\b", 2),
     (r"\bnaanu\b", 2),
     (r"(?<!\w)परसों(?!\w)", 2),
     (r"(?<!\w)மறுநாள்(?!\w)", 2),
+    (r"\b(?:in\s+1\s+day|after\s+1\s+day|1\s+day\s+later|ek\s+din\s+baad)\b", 1),
     (r"\btomorrow\b", 1),
     (r"\bkal\b", 1),
     (r"\b(?:naale|naalai|naalaiku)\b", 1),
@@ -35,6 +40,18 @@ SLOT_PATTERNS: list[tuple[str, Slot]] = [
     (r"\bafternoon\b|\b(?:dopahar|dopaher|dopahr|dopar|madhiyam)\b|(?<!\w)दोपहर(?!\w)|(?<!\w)மதியம்(?!\w)|(?<!\w)மதிய(?!\w)", Slot.AFTERNOON),
     (r"\bevening\b|\b(?:shaam|sham|maalai)\b|(?<!\w)शाम(?!\w)|(?<!\w)மாலை(?!\w)|(?<!\w)சாயல்(?!\w)|\braat\b|(?<!\w)रात(?!\w)", Slot.EVENING),
 ]
+
+_MONTHS = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
+_MONTH_RE = "|".join(_MONTHS)
+_DAY_MONTH_RE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH_RE})\b", re.I)
+_MONTH_DAY_RE = re.compile(rf"\b({_MONTH_RE})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b", re.I)
+_DMY_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})\b(?!\s*(?:am|pm|baje)\b)", re.I)
+_TIME_RE = re.compile(r"\b(\d{1,2})(?::\d{2})?\s*(am|pm|baje)\b", re.I)
 
 
 def parse_day_offset(text: str) -> int | None:
@@ -52,7 +69,36 @@ def parse_slot(text: str) -> Slot | None:
     for pattern, slot in SLOT_PATTERNS:
         if re.search(pattern, lowered):
             return slot
+    if match := _TIME_RE.search(lowered):
+        hour, unit = int(match.group(1)), match.group(2)
+        if unit == "am" and 5 <= hour <= 11:
+            return Slot.MORNING
+        if unit == "pm":
+            if hour == 12 or 1 <= hour <= 4:
+                return Slot.AFTERNOON
+            if 5 <= hour <= 9:
+                return Slot.EVENING
+        if unit == "baje":
+            if 9 <= hour <= 11:
+                return Slot.MORNING
+            if hour == 12 or 1 <= hour <= 4:
+                return Slot.AFTERNOON
+            if 5 <= hour <= 8:
+                return Slot.EVENING
     return None
+
+
+def _resolve_short_date(day: int, month: int, today: date) -> date:
+    """Pick the nearest calendar date in +/- 1 year so Dec -> Jan wraps cleanly."""
+    candidates: list[date] = []
+    for year in (today.year - 1, today.year, today.year + 1):
+        try:
+            candidates.append(date(year, month, day))
+        except ValueError:
+            continue
+    if not candidates:
+        raise ValueError("Invalid calendar date")
+    return min(candidates, key=lambda d: abs((d - today).days))
 
 
 def reattempt_date(offset: int, today: date | None = None) -> date:
@@ -72,15 +118,24 @@ def next_reattempt_date(today: date | None = None) -> date:
 
 def requested_date(text: str, today: date) -> str | None:
     """None means no date was mentioned. An invalid request must clear any prior date."""
-    offset = parse_day_offset(text)
-    absolute = re.search(r"\b\d{4}-\d{2}-\d{2}\b", text)
-    weekday = re.search(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", text)
+    lowered = text.lower()
+    offset = parse_day_offset(lowered)
+    absolute = re.search(r"\b\d{4}-\d{2}-\d{2}\b", lowered)
+    weekday = re.search(r"\b(next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", lowered)
     if absolute:
         offset = (date.fromisoformat(absolute[0]) - today).days
+    elif dm := _DAY_MONTH_RE.search(lowered):
+        offset = (_resolve_short_date(int(dm.group(1)), _MONTHS[dm.group(2)], today) - today).days
+    elif md := _MONTH_DAY_RE.search(lowered):
+        offset = (_resolve_short_date(int(md.group(2)), _MONTHS[md.group(1)], today) - today).days
+    elif dmy := _DMY_RE.search(lowered):
+        offset = (_resolve_short_date(int(dmy.group(1)), int(dmy.group(2)), today) - today).days
     elif weekday:
         names = "monday tuesday wednesday thursday friday saturday sunday".split()
-        offset = (names.index(weekday[0]) - today.weekday()) % 7
-    elif re.search(r"\b(?:next week|next month)\b|रविवार|ஞாயிறு", text):
+        offset = (names.index(weekday.group(2)) - today.weekday()) % 7
+        if weekday.group(1) and offset == 0:
+            offset = 7
+    elif re.search(r"\b(?:next week|next month)\b|रविवार|ஞாயிறு", lowered):
         raise ValueError("Outside the delivery window")
     if offset is None:
         return None

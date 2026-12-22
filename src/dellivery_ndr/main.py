@@ -14,8 +14,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
 from . import ops, speech
-from .agent.bedrock import LiveBedrock, live_agent
-from .agent.gemini import build_agent
+from .agent.gemini import provider_name, select_agent
 from .config import Config, config
 from .service import Desk
 from .store import Store, tenant
@@ -69,7 +68,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     @asynccontextmanager
     async def lifespan(app):
         store = Store(cfg.database)
-        agent = live_agent(cfg.agent, store.db) if cfg.agent.bedrock_token else build_agent(cfg.agent)
+        agent = select_agent(cfg.agent, store.db)
         desk = Desk(store, tms or Tms(TmsClient(cfg.tms)),
                     cfg.tms.default_key, agent=agent)
         app.state.desk = desk
@@ -83,7 +82,9 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
                 job.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
             await desk.tms.client.aclose()
-            if isinstance(agent, LiveBedrock):
+            if hasattr(agent, "aclose"):
+                await agent.aclose()
+            elif hasattr(agent, "client"):
                 await agent.client.aclose()
             desk.store.db.close()
 
@@ -105,6 +106,11 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     @app.exception_handler(TmsError)
     async def unavailable(request, exc):
         return JSONResponse({"detail": "TMS request failed"}, status_code=502)
+
+    @app.get("/healthz")
+    async def healthz():
+        agent = app.state.desk.agent
+        return {"ok": True, "provider": provider_name(agent) if agent else "Offline"}
 
     @app.get("/")
     async def home():

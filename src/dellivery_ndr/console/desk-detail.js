@@ -1,4 +1,4 @@
-import { byId, element, showMessages, terminal, timestamp } from "./ui.js";
+import { api, byId, element, showMessages, terminal, timestamp } from "./ui.js";
 
 const names = {
   CUSTOMER_NOT_REACHABLE: "Customer unreachable",
@@ -10,7 +10,7 @@ const names = {
   active: "Active", ready: "TMS pending", takeover: "With ops",
   done: "Resolved", closed: "Closed", opted_out: "Opted out",
   reattempt: "Re-attempt", address_update: "Address updated", prepaid: "Prepaid",
-  rto: "Return to origin", opt_out: "Opt-out",
+  rto: "Return to origin", opt_out: "Opt-out", reply: "Manual reply",
 };
 
 export const label = (name) => names[name] ?? name;
@@ -24,6 +24,48 @@ export function showStatus(node, chat) {
   node.dataset.status = status(chat);
   node.textContent = label(node.dataset.status);
   return node;
+}
+
+function ensureReplyForm(chat) {
+  let form = byId("ops-reply-form");
+  if (!form) {
+    form = element("form");
+    form.id = "ops-reply-form";
+    form.style.cssText = "display:flex;align-items:center;gap:7px;flex:1 1 220px;";
+    const input = element("input");
+    input.id = "ops-reply-text";
+    input.type = "text";
+    input.maxLength = 1000;
+    input.placeholder = "Write reply…";
+    input.setAttribute("aria-label", "Manual reply");
+    input.style.cssText = "flex:1 1 150px;min-width:120px;font-size:.8rem;";
+    const submit = element("button", "Send reply", "primary");
+    submit.type = "submit";
+    form.append(input, submit);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const id = form.dataset.chatId;
+      const text = input.value.trim();
+      if (!id || !text) return;
+      byId("action-error").hidden = true;
+      input.disabled = true;
+      submit.disabled = true;
+      try {
+        await api("/api/conversations/" + encodeURIComponent(id) + "/takeover", { action: "reply", text });
+        input.value = "";
+        showDetail(await api("/api/conversations/" + encodeURIComponent(id)), false);
+      } catch (error) {
+        byId("action-error").textContent = error.status ? error.message : "Connection interrupted.";
+        byId("action-error").hidden = false;
+      } finally {
+        input.disabled = false;
+        submit.disabled = false;
+      }
+    });
+    byId("approved")?.parentNode?.append(form);
+  }
+  form.dataset.chatId = chat.id;
+  return form;
 }
 
 export function showDetail(chat, busy) {
@@ -45,8 +87,9 @@ export function showDetail(chat, busy) {
   toggle.textContent = chat.takeover ? "Resume assistant" : "Take over";
   toggle.value = chat.takeover ? "resume" : "takeover";
   byId("approved").hidden = closed || pending || !chat.takeover;
+  ensureReplyForm(chat).hidden = closed || pending || !chat.takeover;
   byId("retry").hidden = closed || chat.manual_only || !pending || !chat.takeover;
-  for (const control of byId("selected").querySelectorAll("button, select")) control.disabled = busy;
+  for (const control of byId("selected").querySelectorAll("button, select, input")) control.disabled = busy;
 
   showMessages(byId("messages"), chat.messages);
   const timeline = byId("events");

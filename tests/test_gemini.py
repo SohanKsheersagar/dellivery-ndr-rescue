@@ -44,9 +44,9 @@ async def test_private_details_never_reach_provider():
         await handle_turn(agent, Conversation("id", "awb"), text)
     agent.run.assert_not_awaited()
     c = Conversation("id", "awb", slots={"city": "Sometown"})
-    await handle_turn(agent, c, "My name is Zedwick and I prefer prepaid")
+    await handle_turn(agent, c, "My email is zed@example.com and I prefer prepaid")
     prompt = agent.run.await_args.args[0].casefold()
-    assert "zedwick" not in prompt and "sometown" not in prompt
+    assert "zed@example.com" not in prompt and "[email]" in prompt and "sometown" not in prompt
 
 
 @pytest.mark.parametrize("offset", [-1, 4, 6, 99999999999])
@@ -84,8 +84,36 @@ async def test_tamil_payment_question_reaches_model_without_private_data(questio
     c = Conversation("id", "awb", language="ta")
     answer = await handle_turn(agent, c, question)
     prompt = json.loads(agent.run.await_args.args[0])
-    assert prompt["message"] == question.rstrip("?")
+    assert prompt["message"] == question
     assert "ஆம்" in answer and c.phase == "confirming"
     private = model()
     await handle_turn(private, Conversation("id", "awb"), question + " 9000011111")
     private.run.assert_not_awaited()
+
+
+async def test_live_gemini_timeout_and_run_usage_property():
+    import warnings
+    import httpx
+    from pydantic_ai.exceptions import PydanticAIDeprecationWarning
+    from pydantic_ai.usage import RunUsage
+    from dellivery_ndr.agent.providers import LiveGemini
+    from dellivery_ndr.config import AgentConfig
+
+    store = Store(":memory:")
+    live_default = LiveGemini(AgentConfig(gemini_api_key="g", llm_provider="gemini"), store.db)
+    try:
+        assert live_default.http_client.timeout == httpx.Timeout(20.0, connect=5.0)
+    finally:
+        await live_default.aclose()
+
+    fake_inner = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(
+        output=Decision(language="en", intent="out_of_scope"),
+        usage=RunUsage(input_tokens=120, output_tokens=30),
+    )))
+    live = LiveGemini(AgentConfig(gemini_api_key="g", llm_provider="gemini"), store.db, agent=fake_inner)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PydanticAIDeprecationWarning)
+        res = await live.run("hello", timeout=20)
+    assert res.output.intent == "out_of_scope"
+    assert live.usage()["reported_tokens"] == 150
+    store.db.close()

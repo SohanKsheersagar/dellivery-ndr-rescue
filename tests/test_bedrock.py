@@ -46,7 +46,9 @@ async def test_live_limit_survives_restart_and_cache_hit(monkeypatch):
         assert (await resumed.run("masked", timeout=1)).output.intent == "prepaid"
         with pytest.raises(bedrock.AgentRunError, match="limit"):
             await resumed.run("another", timeout=1)
-        assert resumed.usage() == dict(attempts=1, limit=1, reported_tokens=230)
+        assert resumed.usage() == dict(
+            attempts=1, cache_hits=1, failed_attempts=0, limit=1, reported_tokens=230
+        )
         assert resumed.estimated_usd() == pytest.approx((210 * 0.18 + 20 * 1.41) / 1e6)
         assert "masked" not in "".join(db.iterdump())
     db.close()

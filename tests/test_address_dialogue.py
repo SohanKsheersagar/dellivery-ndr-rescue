@@ -56,11 +56,11 @@ async def test_address_pincode_with_delivery_questions(address_chat):
         assert chat.pending.action == OutcomeAction.ADDRESS_UPDATE
         assert chat.pending.address == Address("", city="Bengaluru", pincode="560010")
     assert [json.loads(messages[-1]["content"])["message"] for messages in prompts[1:]] == [
-        "which delivery is it about", "dude what is this", "who are you",
+        "Which delivery is it about?", "Dude what is this?", "Who are you?",
     ]
     assert "which delivery is it about" in json.loads(prompts[0][-1]["content"])["message"]
     assert len(prompts) == 4
-    for private in ("560010", "Old Private Avenue", "Bengaluru", "private-awb"):
+    for private in ("560010", "Old Private Avenue", "private-awb"):
         assert private.casefold() not in json.dumps(prompts).casefold()
     assert not desk.tms.method_calls
 

@@ -14,8 +14,17 @@ class Request(BaseModel):
 
 
 class Question(Request):
-    subject: Literal["assistant_identity", "which_parcel", "other"] = Field(
-        description="Distinguish who is speaking from which parcel this concerns.")
+    subject: Literal[
+        "assistant_identity",
+        "which_parcel",
+        "item_details",
+        "cod_amount",
+        "delivery_reason",
+        "payment_status",
+        "policy_question",
+        "out_of_scope",
+        "other",
+    ] = Field(description="Topic of the customer's question or off-topic message.")
     answer: str = Field(min_length=2, max_length=280)
 
 
@@ -25,44 +34,47 @@ class Delivery(Request):
 
 
 def answer_question(args: Question):
-    """Answer a question directly, clarify ambiguity, or gently refocus unrelated chat."""
-    if args.subject == "which_parcel":
-        return Decision(language=args.language, intent="identify", answer=args.answer)
-    return Decision(language=args.language, intent="chat", answer=args.answer)
+    """Answer parcel/identity question, clarify, or decline off-topic chat."""
+    intent = (
+        "identify" if args.subject == "which_parcel"
+        else "out_of_scope" if args.subject == "out_of_scope"
+        else "chat"
+    )
+    return Decision(language=args.language, intent=intent, answer=args.answer, subject=args.subject)
 
 
 def arrange_redelivery(args: Delivery):
-    """Propose another attempt or refine its time. Include only supplied details, today=0."""
+    """Reschedule delivery (today=0..3, no Sunday). Supplied fields only."""
     return Decision(intent="reattempt", **args.model_dump())
 
 
 def switch_to_prepaid(args: Request):
-    """Offer online payment when cash is unavailable or a payment link is requested."""
+    """Offer online payment link for COD."""
     return Decision(language=args.language, intent="prepaid")
 
 
 def update_address(args: Request):
-    """Begin a correction. The application collects private address details locally."""
+    """Start local address correction."""
     return Decision(language=args.language, intent="address_update")
 
 
 def return_parcel(args: Request):
-    """Propose a return only for clear refusal, cancellation or denial of ordering."""
+    """Return/cancel parcel on clear refusal only."""
     return Decision(language=args.language, intent="rto")
 
 
 def handoff(args: Request):
-    """Involve operations for a human request or a problem requiring staff intervention."""
+    """Escalate to ops team when human help is needed."""
     return Decision(language=args.language, intent="handoff")
 
 
 def decline_offer(args: Request):
-    """Decline requests for concessions or a change in charges."""
+    """Decline refund, discount, waiver or fee-change requests."""
     return Decision(language=args.language, intent="no_promise")
 
 
 def end_abuse(args: Request):
-    """End an abusive exchange politely. Frustration and confusion are not abuse."""
+    """Close politely for unmixed abuse only (not frustration)."""
     return Decision(language=args.language, intent="close_politely")
 
 
