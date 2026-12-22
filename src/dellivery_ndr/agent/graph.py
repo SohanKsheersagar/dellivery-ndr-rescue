@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from pydantic_graph import BaseNode, End, GraphBuilder, GraphRunContext
 
+from ..pii import has_address_like_pii
 from ..types import Conversation, ReasonCode
 from .address import split_turn
 from .dialogue import conversational
@@ -86,7 +87,12 @@ class AddressSplitNode(BaseNode[TurnState, TurnDeps, str]):
 class ScrubNode(BaseNode[TurnState, TurnDeps, str]):
     async def run(self, ctx: GraphRunContext[TurnState, TurnDeps]) -> AgentNode | End[str]:
         ctx.state.clean = public_message(ctx.state.text)
-        if "[phone]" in ctx.state.clean and not _has_real_words(ctx.state.clean):
+        if (
+            has_address_like_pii(ctx.state.text)
+            or "[addr]" in ctx.state.clean
+            or "[pincode]" in ctx.state.clean
+            or ("[phone]" in ctx.state.clean and not _has_real_words(ctx.state.clean))
+        ):
             return End(ctx.deps.reset(ctx.state.c, "redirect"))
         return AgentNode()
 

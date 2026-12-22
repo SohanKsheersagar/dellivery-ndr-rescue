@@ -37,13 +37,14 @@ class Desk:
                 store.save(c)
 
     async def start(self, ndr: NdrEvent, key: str, opted_out=False, shipment=None) -> Conversation:
+        opted_out = opted_out or bool(getattr(shipment, "opted_out", False))
         scope = tenant(key)
         self.keys[scope] = key
         contact = contact_id(key, ndr.customer.phone, ndr.awb)
         async with self.locks[contact]:
             existing = self.store.index.get((scope, ndr.ndr_id or ndr.awb))
             if existing:
-                opt = opted_out and existing.contact not in self.store.blocked
+                opt = opted_out and (existing.phase != "opted_out" or existing.contact not in self.store.blocked)
                 if opt:
                     _suppress_opt_out(existing)
                 if sync_parcel(existing, ndr, shipment, now()) or opt:
@@ -104,6 +105,8 @@ class Desk:
             if c.takeover or c.phase == "ready":
                 message(c, "customer", text); self.store.save(c); return ""
             await self.refresh_parcel(c, force=bool(_REFRESH_RE.search(text)))
+            if c.phase in TERMINAL or c.contact in self.store.blocked:
+                return ""
             answer = await handle_turn(self.agent, c, text)
             message(c, "customer", text)
             if c.phase == "ready":
