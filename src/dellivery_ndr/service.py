@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 from .agent.language import detect_language
-from .agent.policy import handle_turn, is_stop, opening, reply
+from .agent.policy import assign_manual, handle_turn, is_stop, opening, reply
 from .brands import policy_for
 from .store import Store, contact_id, event, message, now, tenant
 from .timeline import merge_events
@@ -24,6 +24,9 @@ class Desk:
         self.tms = tms
         self.keys = {tenant(key): key} if key else {}
         self.locks = defaultdict(asyncio.Lock)
+        for c in store.chats.values():
+            if c.phase not in TERMINAL and assign_manual(c):
+                store.save(c)
 
     async def start(self, ndr: NdrEvent, key: str, opted_out=False, shipment=None) -> Conversation:
         scope = tenant(key)

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .agent.bedrock import LiveBedrock
 from .agent.gemini import provider_name
 from .agent.policy import opening, reply
+from .brands import policy_for
 from .service import TERMINAL
 from .store import event, message
 from .timeline import history
@@ -80,6 +81,7 @@ def routes(get_desk, password: str, cost: float, usd_inr: float):
         desk = get_desk()
         c = find(chat_id)
         return dict(**summary(c), messages=[asdict(m) for m in c.messages],
+                    manual_only=policy_for(c.brand).manual_only,
                     timeline=history(desk.store.chats.values(), c),
                     blocked=c.contact in desk.store.blocked)
 
@@ -91,6 +93,8 @@ def routes(get_desk, password: str, cost: float, usd_inr: float):
             if c.contact in desk.store.blocked or c.phase in TERMINAL:
                 raise HTTPException(409, "Conversation closed")
             action = command.action
+            if action in ("resume", "retry") and policy_for(c.brand).manual_only:
+                raise HTTPException(409, "Brand requires ops handling")
             if action == "takeover":
                 c.takeover = True
             elif not c.takeover:

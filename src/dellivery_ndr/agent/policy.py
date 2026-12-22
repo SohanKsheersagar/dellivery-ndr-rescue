@@ -22,11 +22,20 @@ _YES = re.compile(
 _NO = re.compile(r"no(?: thanks)?|nope|nahin?|nahi ji|नहीं|नही|இல்லை")
 
 
+def assign_manual(c: Conversation) -> bool:
+    if c.takeover or not policy_for(c.brand).manual_only:
+        return False
+    c.takeover = True
+    if c.phase != "ready":
+        c.pending = None
+        c.phase = "collecting"
+    event(c, "Brand requires ops handling")
+    return True
+
+
 def opening(c: Conversation) -> str:
     c.phase = "collecting"
-    if not policy_for(c.brand).allowed_actions - {Action.OPT_OUT}:
-        c.takeover = True
-        event(c, "Brand requires ops handling")
+    assign_manual(c)
     return reply(c, c.reason)
 
 

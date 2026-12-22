@@ -2,10 +2,12 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
+from fastapi import FastAPI
 from pydantic import ValidationError
 
-from dellivery_ndr import brands
+from dellivery_ndr import brands, ops
 from dellivery_ndr.agent.dates import next_reattempt_date
 from dellivery_ndr.agent.gemini import Decision
 from dellivery_ndr.agent.policy import opening, reply
@@ -96,3 +98,24 @@ async def test_old_confirmation_cannot_be_reused_after_policy_change(desk):
     c.pending = Outcome(OutcomeAction.PREPAID)
     assert await desk.receive(c, "yes") == reply(c, "handoff")
     assert c.pending is None and c.takeover and not desk.tms.method_calls
+
+
+async def test_manual_only_cannot_resume_even_after_restart(desk):
+    c = await desk.start(NdrEvent("1", "1", "Manual"), "key")
+    assert c.takeover
+    c.takeover = False  # Existing chat previously allowed automation.
+    desk.store.save(c)
+    restored = Desk(desk.store, desk.tms, "key", agent=AsyncMock())
+    app = FastAPI()
+    app.include_router(ops.routes(lambda: restored, "secret", 0, 0))
+    path = f"/api/conversations/{c.id}"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test",
+                                auth=("desk", "secret")) as client:
+        detail = (await client.get(path)).json()
+        assert detail["manual_only"] and detail["takeover"]
+        assert (await client.post(path + "/takeover", json={"action": "resume"})).status_code == 409
+        assert (await client.post(path + "/takeover", json={"action": "clarify"})).is_success
+    assert not await restored.receive(c, "pay online")
+    await restored.tick(0)
+    assert c.takeover and not c.reminders and not desk.tms.method_calls
+    restored.agent.run.assert_not_awaited()
