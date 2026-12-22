@@ -14,6 +14,10 @@ class BrandPolicy(BaseModel):
     languages: tuple[Language, ...] = Field(default=tuple(Language), min_length=1)
     allowed_actions: frozenset[Action] = frozenset(Action) - {Action.OPT_OUT}
 
+    @property
+    def manual_only(self) -> bool:
+        return self.allowed_actions <= {Action.OPT_OUT}
+
     def allows(self, action: str) -> bool:
         return action == Action.OPT_OUT or action in self.allowed_actions
 

@@ -39,11 +39,11 @@ export function showDetail(chat, busy) {
   const pending = chat.phase === "ready";
   byId("owner").textContent = closed ? "Conversation ended" : chat.takeover ? "NDR desk in control" : "Assistant in control";
   const toggle = byId("toggle-owner");
-  toggle.hidden = closed || (pending && chat.takeover);
+  toggle.hidden = closed || chat.manual_only || (pending && chat.takeover);
   toggle.textContent = chat.takeover ? "Resume assistant" : "Take over";
   toggle.value = chat.takeover ? "resume" : "takeover";
   byId("approved").hidden = closed || pending || !chat.takeover;
-  byId("retry").hidden = closed || !pending || !chat.takeover;
+  byId("retry").hidden = closed || chat.manual_only || !pending || !chat.takeover;
   for (const control of byId("selected").querySelectorAll("button, select")) control.disabled = busy;
 
   showMessages(byId("messages"), chat.messages);
