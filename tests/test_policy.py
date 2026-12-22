@@ -87,3 +87,32 @@ def test_stop_overrides_pending_action(chat):
 def test_abuse_closes_politely_without_return(chat):
     assert respond(chat, "You idiots, stop wasting my time") == reply(chat, "close_politely")
     assert chat.phase == "closed" and chat.pending is None
+
+
+@pytest.mark.parametrize("request_text", [
+    "tomorrow evening, not morning",
+    "tomorrow evening, not the day after tomorrow",
+    "not morning, tomorrow evening",
+])
+@pytest.mark.parametrize("use_model", [False, True])
+def test_excluded_timing_cannot_override_requested_slot(chat, request_text, use_model):
+    from dellivery_ndr.agent.gemini import Decision
+    decision = Decision(language="en", intent="reattempt", day_offset=1, slot="evening")
+    respond(chat, request_text, decision if use_model else None)
+    assert chat.phase == "confirming"
+    assert (chat.pending.date, chat.pending.slot) == ("2026-12-22", "evening")
+
+
+def test_negative_only_clears_previous_proposal(chat):
+    respond(chat, "tomorrow morning")
+    respond(chat, "not tomorrow")
+    respond(chat, "yes")
+    assert chat.phase != "ready"
+
+
+def test_stop_distinguishes_outreach_from_delivery(chat):
+    from dellivery_ndr.agent.intent import is_stop
+    for text in ("No, STOP", "STOP!", "Please stop messaging", "No STOP", "stop please"):
+        assert is_stop(text)
+    assert not is_stop("Please stop delivery tomorrow, I want to reschedule")
+    assert not is_stop("Don't stop")

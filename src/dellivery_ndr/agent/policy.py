@@ -7,7 +7,7 @@ from ..brands import policy_for
 from ..store import event
 from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
 from .address import find_pincode, parse_address
-from .dates import parse_slot, reattempt_date, requested_date
+from .dates import parse_slot, positive_timing, reattempt_date, requested_date
 from .gemini import Decision, interpret
 from .intent import intent_for, is_stop, safety_intent
 from .language import detect_language
@@ -161,15 +161,19 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
     if intent in ("close_politely", "no_promise"):
         return _reset(c, intent)
     today = _today(c)
+    timing = positive_timing(normalized)
+    correction = timing != normalized
     try:
-        day = requested_date(normalized, today)
-        if decision and decision.day_offset is not None and day is None:
+        day = requested_date(timing, today)
+        if decision and not correction and decision.day_offset is not None and day is None:
             if not 0 <= decision.day_offset <= 3:
                 raise ValueError("Outside delivery window")
             day = reattempt_date(decision.day_offset, today).isoformat()
     except ValueError:
         day = ""
-    slot = decision.slot if decision else parse_slot(text)
+    slot = decision.slot if decision and not correction else parse_slot(timing)
+    if correction and not (day and slot):
+        return _reset(c, "redirect")
     if decision and intent == "redirect":
         return _reset(c, intent)
     if intent == "redirect" and (day is not None or slot):
