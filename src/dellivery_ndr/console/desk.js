@@ -13,6 +13,14 @@ let detailVersion = 0;
 let focusDetail = false;
 let page = 0;
 
+function parcelSubtitle(chat) {
+  const p = chat.parcel || {};
+  const mode = p.payment_mode ? String(p.payment_mode).toUpperCase() : "";
+  const cod = typeof p.cod_amount === "number" ? p.cod_amount : null;
+  const pay = cod != null && (cod > 0 || mode !== "PREPAID") ? `₹${cod}${mode ? " " + mode : ""}` : mode;
+  return [chat.brand, p.items_summary, pay].filter(Boolean).join(" · ") || "—";
+}
+
 function renderQueue() {
   if (!loaded) return;
   const query = byId("search").value.trim().toLowerCase();
@@ -21,7 +29,7 @@ function renderQueue() {
   const matching = chats.filter((chat) =>
     (!phase || status(chat) === phase || (phase === "takeover" && chat.takeover && status(chat) === "ready")) &&
     (!language || chat.language === language) &&
-    [chat.awb, chat.brand].some((field) => String(field ?? "").toLowerCase().includes(query))
+    [chat.awb, chat.brand, chat.parcel?.items_summary].some((field) => String(field ?? "").toLowerCase().includes(query))
   );
   page = Math.min(page, Math.max(0, Math.ceil(matching.length / PAGE_SIZE) - 1));
   const first = page * PAGE_SIZE;
@@ -33,18 +41,21 @@ function renderQueue() {
     rows.dataset.snapshot = snapshot;
     rows.replaceChildren(...visible.map((chat) => {
       const row = element("tr");
+      row.dataset.chat = chat.id;
       row.classList.toggle("current", chat.id === selected);
       const shipment = element("button", chat.awb, "shipment");
       shipment.type = "button";
       shipment.dataset.chat = chat.id;
       shipment.setAttribute("aria-pressed", chat.id === selected);
       const shipmentCell = element("td");
-      shipmentCell.append(shipment, element("small", chat.brand || "—"));
+      shipmentCell.append(shipment, element("small", parcelSubtitle(chat)));
       const reason = element("td", label(chat.reason));
       reason.append(element("small", label(chat.language)));
       const state = element("td");
       state.append(showStatus(element("span", null, "pill"), chat));
-      row.append(shipmentCell, reason, state, element("td", timestamp(chat.updated_at)));
+      const go = element("td", "Open ›", "row-go");
+      go.setAttribute("aria-hidden", "true");
+      row.append(shipmentCell, reason, state, element("td", timestamp(chat.updated_at)), go);
       return row;
     }));
     if (activeId) Array.from(rows.querySelectorAll("button")).find((node) => node.dataset.chat === activeId)?.focus();
@@ -105,6 +116,7 @@ async function refresh() {
   try {
     chats = (await api("/api/conversations")).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     loaded = true;
+    if (!selected && chats.length) selected = chats[0].id;
     renderQueue();
     renderMetrics(await api("/api/metrics"));
     if (selected && !actionPending) await loadDetail(selected);
@@ -143,7 +155,7 @@ async function command(action) {
 }
 
 byId("rows").addEventListener("click", async (event) => {
-  const id = event.target.closest("button[data-chat]")?.dataset.chat;
+  const id = event.target.closest("tr[data-chat], button[data-chat]")?.dataset.chat;
   if (!id || id === selected || actionPending) return;
   selected = id;
   detail = null;

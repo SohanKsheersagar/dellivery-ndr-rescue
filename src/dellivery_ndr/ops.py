@@ -23,11 +23,30 @@ class Command(BaseModel):
     text: str | None = Field(default=None, max_length=1000)
 
 
+_SAFE_PARCEL_KEYS = (
+    "brand", "awb_last4", "items", "cod_amount", "payment_mode", "attempt_no",
+    "attempted_date", "reason_code", "courier_remark", "city", "status", "next_attempt",
+)
+
+
+def safe_parcel(c: Conversation) -> dict:
+    raw = c.slots.get("parcel")
+    return {k: raw[k] for k in _SAFE_PARCEL_KEYS if k in raw} if isinstance(raw, dict) else {}
+
+
+def parcel_summary(c: Conversation) -> dict:
+    parcel = safe_parcel(c)
+    items = [str(item) for item in (parcel.get("items") or []) if item]
+    items_summary = ", ".join(items[:2]) + (f" +{len(items) - 2}" if len(items) > 2 else "") if items else None
+    return dict(items_summary=items_summary, cod_amount=parcel.get("cod_amount"), payment_mode=parcel.get("payment_mode"))
+
+
 def summary(c: Conversation):
     return dict(id=c.id, awb=c.awb, brand=c.brand, reason=c.reason, language=c.language,
                 phase=c.phase, takeover=c.takeover, created_at=c.created_at,
                 outcome=c.outcome.action if c.outcome else None,
-                updated_at=c.messages[-1].at if c.messages else c.created_at)
+                updated_at=c.messages[-1].at if c.messages else c.created_at,
+                parcel=parcel_summary(c))
 
 
 def metrics(chats, cost: float):
@@ -81,10 +100,10 @@ def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False)
     async def detail(chat_id: str):
         desk = get_desk()
         c = find(chat_id)
-        return dict(**summary(c), messages=[asdict(m) for m in c.messages],
-                    manual_only=policy_for(c.brand).manual_only, simulate=simulate,
-                    timeline=history(desk.store.chats.values(), c),
-                    blocked=c.contact in desk.store.blocked)
+        return {**summary(c), "parcel": safe_parcel(c), "messages": [asdict(m) for m in c.messages],
+                "manual_only": policy_for(c.brand).manual_only, "simulate": simulate,
+                "timeline": history(desk.store.chats.values(), c),
+                "blocked": c.contact in desk.store.blocked}
 
     @router.post("/conversations/{chat_id}/takeover")
     async def control(chat_id: str, command: Command = Command()):
