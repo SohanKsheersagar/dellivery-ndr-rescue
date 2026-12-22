@@ -157,11 +157,11 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
     c.language = decision.language if decision else detect_language(text, c.language)
     if not decision and (guard := safety_intent(normalized)):
         return _reset(c, guard)
-    intent = decision.intent if decision else intent_for(normalized)
+    timing = positive_timing(normalized)
+    intent = decision.intent if decision else intent_for(timing)
     if intent in ("close_politely", "no_promise"):
         return _reset(c, intent)
     today = _today(c)
-    timing = positive_timing(normalized)
     correction = timing != normalized
     try:
         day = requested_date(timing, today)
@@ -172,7 +172,7 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
     except ValueError:
         day = ""
     slot = decision.slot if decision and not correction else parse_slot(timing)
-    if correction and not (day and slot):
+    if correction and (not day or not slot or intent not in ("reattempt", "redirect")):
         return _reset(c, "redirect")
     if decision and intent == "redirect":
         return _reset(c, intent)

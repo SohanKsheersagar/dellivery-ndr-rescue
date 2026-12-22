@@ -89,6 +89,8 @@ def requested_date(text: str, today: date) -> str | None:
 
 # Keep excluded dates and slots out of both local extraction and model overrides.
 _EXCLUDED = re.compile(
+    r"(?<!\w)(?:subah|dopahar|shaam|sham|kal|parson?|aaj|सुबह|दोपहर|शाम|कल|परसों|आज|"
+    r"காலை|மதியம்|மாலை|நாளை|இன்று)\s+(?:nahin?|नहीं|नही|வேண்டாம்|இல்லை)(?!\w)|"
     r"\b(?:not|except)\s+(?:on\s+|in\s+)?(?:the\s+)?"
     r"(?:(?:day after tomorrow|tomorrow|today|(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
     r"\d{4}-\d{2}-\d{2})(?:\s+(?:morning|afternoon|evening))?|morning|afternoon|evening)\b"

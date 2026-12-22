@@ -93,6 +93,9 @@ def test_abuse_closes_politely_without_return(chat):
     "tomorrow evening, not morning",
     "tomorrow evening, not the day after tomorrow",
     "not morning, tomorrow evening",
+    "kal subah nahi shaam ko aana",
+    "कल सुबह नहीं शाम को आना",
+    "நாளை காலை வேண்டாம் மாலை வரவும்",
 ])
 @pytest.mark.parametrize("use_model", [False, True])
 def test_excluded_timing_cannot_override_requested_slot(chat, request_text, use_model):
@@ -112,7 +115,7 @@ def test_negative_only_clears_previous_proposal(chat):
 
 def test_stop_distinguishes_outreach_from_delivery(chat):
     from dellivery_ndr.agent.intent import is_stop
-    for text in ("No, STOP", "STOP!", "Please stop messaging", "No STOP", "stop please"):
+    for text in ("No, STOP", "STOP!", "Please stop messaging", "No STOP", "stop please", "Stop delivery messages"):
         assert is_stop(text)
     assert not is_stop("Please stop delivery tomorrow, I want to reschedule")
     assert not is_stop("Don't stop")

@@ -27,7 +27,7 @@ def check_timeline(before, after, report):
     )
     added = current - previous
     report["new_events"] = added.total()
-    assert previous <= current and all(count == 1 for count in added.values())
+    assert previous <= current and added.total() == 1
 
 
 def verify(client, case, report):
