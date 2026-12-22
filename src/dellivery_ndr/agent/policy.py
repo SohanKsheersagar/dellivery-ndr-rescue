@@ -6,7 +6,8 @@ from zoneinfo import ZoneInfo
 from ..brands import policy_for
 from ..store import event
 from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
-from .address import find_pincode, parse_address
+from .address import find_pincode, parse_address, split_turn
+from .parcel import identify
 from .dates import parse_slot, positive_timing, reattempt_date, requested_date
 from .dialogue import conversational
 from .gemini import Decision, interpret
@@ -110,20 +111,22 @@ async def handle_turn(agent, c: Conversation, text: str) -> str:
         c.language = detect_language(text, c.language)
         return _reset(c, guard)
 
-    # Address content stays local, including bare landmark follow-ups.
-    address_pending = c.pending and c.pending.address and c.phase == "collecting"
-    parts = parse_address(text)
-    digits = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)
-    if address_pending or parts.pincode or parts.landmark or (
-        re.search(r"\d", digits) and (c.reason == ReasonCode.ADDRESS_ISSUE or "," in text)
-    ):
-        local = Decision(language=detect_language(text, c.language), intent="address_update",
-                         day_offset=None, slot=None)
-        return respond(c, text, local)
-    if re.search(r"\d", digits):
+    address = c.pending.address if c.pending else None
+    fields, question = split_turn(text, address, c.reason == ReasonCode.ADDRESS_ISSUE)
+    if fields:
+        local = Decision(language=detect_language(text, c.language), intent="address_update")
+        next_step = respond(c, fields, local)
+        if not question or c.takeover:
+            return next_step
+        # The customer has not seen the proposed address. A yes must not commit it.
+        c.phase = "collecting"
+        text = question
+    if re.search(r"\d", re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)):
         return _reset(c, "redirect")
 
     decision = await interpret(agent, c, text, _today(c))
+    if decision and decision.intent == "identify":
+        return identify(c, decision.language)
     if decision and decision.intent == "chat":
         if answer := conversational(c, decision):
             return answer
@@ -135,7 +138,7 @@ async def handle_turn(agent, c: Conversation, text: str) -> str:
         c.phase = "collecting"
         c.takeover = True
         return reply(c, "handoff")
-    return respond(c, text, decision)
+    return respond(c, "" if decision.intent == "address_update" else text, decision)
 
 
 def respond(c: Conversation, text: str, decision: Decision | None = None) -> str:

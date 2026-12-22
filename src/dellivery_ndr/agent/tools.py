@@ -26,6 +26,11 @@ def answer_question(args: Question):
     return Decision(language=args.language, intent="chat", answer=args.answer)
 
 
+def identify_shipment(args: Request):
+    """Look up which delivery, order, merchant or parcel this is. Use even while collecting fields."""
+    return Decision(language=args.language, intent="identify")
+
+
 def arrange_redelivery(args: Delivery):
     """Propose another attempt or refine its time. Include only supplied details, today=0."""
     return Decision(intent="reattempt", **args.model_dump())
@@ -62,7 +67,7 @@ def end_abuse(args: Request):
 
 
 TOOLS = {fn.__name__: fn for fn in (
-    answer_question, arrange_redelivery, switch_to_prepaid, update_address,
+    identify_shipment, answer_question, arrange_redelivery, switch_to_prepaid, update_address,
     return_parcel, handoff, decline_offer, end_abuse,
 )}
 

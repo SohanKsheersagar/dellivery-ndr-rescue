@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from ..types import Address
+from .privacy import public_message
 
 # Cue -> landmark follows the cue?
 LANDMARK_CUES: tuple[tuple[str, bool], ...] = (
@@ -104,3 +105,31 @@ def parse_address(text: str, city: str = "") -> Address:
     segments = [seg for seg in segments if seg]
     line1, landmark = split_landmark(segments)
     return Address(line1=line1, landmark=landmark, city=city, pincode=pincode or "")
+
+
+def split_turn(text: str, pending: Address | None, address_issue: bool) -> tuple[str, str]:
+    """Separate local address fields from the part that needs semantic reasoning."""
+    parts = parse_address(text)
+    pin = PINCODE_RE.search(text)
+    # Never treat a question as a free-form street or landmark, even mid-collection.
+    if pin:
+        before, after = text[:pin.start()], text[pin.end():]
+        tail = re.sub(r"^[\s.,;:–—-]*(?:(?:and|but|aur|और|மற்றும்)\s+)?", "", after, flags=re.I)
+        if tail and public_message(tail) and ("?" in tail or len(tail.split()) >= 3):
+            prefix = before.strip(" ,.:")
+            # Keep a supplied street with the PIN, never its conversational prefix.
+            local = text[:pin.end()] if any(ch.isdigit() for ch in prefix) else pin.group()
+            return local, tail
+        if "?" in before and not after.strip(" ."):
+            return pin.group(), before.split("?", 1)[0]
+    digits = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)
+    if "?" in text and not pin and not re.search(r"\d", digits):
+        return "", text
+    if pin or parts.landmark or (re.search(r"\d", digits) and (pending or address_issue or "," in text)):
+        return text, ""
+    if pending and pending.line1 and not pending.landmark and "?" not in text:
+        # Only take a bare landmark when the message is not conversational.
+        clean = public_message(text)
+        if not clean or "[redacted]" in clean and len(clean.split()) <= 2:
+            return text, ""
+    return "", text

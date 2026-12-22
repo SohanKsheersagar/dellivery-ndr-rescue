@@ -1,4 +1,4 @@
-"""A single structured inference per semantic turn, without tools or raw history."""
+"""A single structured inference per semantic turn, with filtered context."""
 import json
 from typing import Literal
 
@@ -23,7 +23,7 @@ class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     language: Language
     intent: Literal["reattempt", "prepaid", "rto", "address_update", "redirect",
-                    "no_promise", "close_politely", "handoff", "chat"]
+                    "no_promise", "close_politely", "handoff", "chat", "identify"]
     day_offset: int | None = None
     slot: Slot | None = None
     answer: str | None = None
@@ -64,6 +64,9 @@ async def interpret(agent, c: Conversation, text: str, today) -> Decision | None
     pending = c.pending
     prompt = json.dumps({
         **({"recent": context(c), "proposed_date": pending.date if pending else None} if live else {}),
+        **({"received_fields": [name for name in ("line1", "landmark", "pincode")
+                               if getattr(pending.address, name)]}
+           if live and pending and pending.address else {}),
         "message": clean or "[redacted]", "language": detect_language(text, c.language) if live else c.language,
         "reason": c.reason,
         "weekday": today.strftime("%A"), "phase": c.phase,

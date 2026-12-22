@@ -8,6 +8,7 @@ from .replies import _COPY
 
 # Extend the public vocabulary with synthetic utterances, never customer transcripts.
 _DIALOGUE = """
+about its related regarding shipment merchant brand seller tracking number reference store shop belongs
 delivery assistant virtual missed didn't couldn't reach sorry arrange reschedule parcel package
 shift move moved moving relocated old new previous current location place wrong lost away out
 drop by leave with neighbor colleague collect pick up office reception downstairs upstairs

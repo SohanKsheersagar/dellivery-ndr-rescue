@@ -33,6 +33,12 @@ def messages(system, prompt):
     except ValueError:
         data = None
     if isinstance(data, dict):
+        if "received_fields" in data:
+            turns[0]["content"] += """
+Address collection is paused. Answer the customer's actual question. Use identify_shipment
+for questions about which order this is. For your identity, confusion or why you contacted
+them, explain your role and that the courier had trouble locating the address. Do not ask for
+more information or repeat a previous question. Never claim a field was verified."""
         previous = [item["answered"] for item in data.get("recent", []) if item.get("answered")]
         if previous:
             data["guidance"] = "Address the new question. Explain in different words. Do not repeat yourself."
