@@ -18,7 +18,7 @@ from dellivery_ndr.store import Store
 from dellivery_ndr.tms.endpoints import Tms
 from dellivery_ndr.types import Address, NdrEvent, ReasonCode
 
-LIMIT = 32
+LIMIT = 40
 CACHE = Path(__file__).resolve().parents[1] / "eval-results/dialogue.sqlite3"
 KEY = "synthetic-dialogue"
 
@@ -128,7 +128,7 @@ async def evaluate(agent):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", required=True, action="store_true",
-                        help="Enable Bedrock inference up to 32 cumulative attempts in the cache.")
+                        help="Enable Bedrock inference up to 40 cumulative attempts in the cache.")
     parser.parse_args()
     if not config.agent.bedrock_token:
         parser.error("AWS_BEARER_TOKEN_BEDROCK is required")
