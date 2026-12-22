@@ -1,6 +1,7 @@
 """Opt-in verification of both eval hooks against synthetic TMS shipments."""
 import argparse
 import json
+from collections import Counter
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -16,6 +17,17 @@ CASES = {
     "prepaid": ("COD_NOT_READY", "ta"),
     "stop": ("CUSTOMER_NOT_REACHABLE", "en"),
 }
+
+
+def check_timeline(before, after, report):
+    report["stage"] = "timeline"
+    previous, current = (
+        Counter(row["event"] for row in state.get("timeline") or [])
+        for state in (before, after)
+    )
+    added = current - previous
+    report["new_events"] = added.total()
+    assert previous <= current and all(count == 1 for count in added.values())
 
 
 def verify(client, case, report):
@@ -42,7 +54,9 @@ def verify(client, case, report):
         assert not before["opted_out"]
         report["stage"] = "opt_out"
         assert send("STOP") == []
-        assert shipment()["opted_out"] is True
+        after = shipment()
+        assert after["opted_out"] is True
+        check_timeline(before, after, report)
         report["stage"] = "suppression"
         assert send("hello") == []
         return
@@ -90,6 +104,7 @@ def verify(client, case, report):
         assert "RTO" in after["status"].upper()
     else:
         assert after["payment_mode"] == "PREPAID_PENDING"
+    check_timeline(before, after, report)
 
 
 def run(client):
