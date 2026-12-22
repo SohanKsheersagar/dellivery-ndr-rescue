@@ -160,7 +160,11 @@ class Desk:
                     continue
                 if blocked or c.takeover or c.phase in TERMINAL or not c.messages:
                     continue
-                elapsed = datetime.now(timezone.utc) - datetime.fromisoformat(c.messages[-1].at)
+                # Resuming an idle chat gives the customer a fresh response window.
+                since = c.messages[-1].at
+                if c.timeline and c.timeline[-1]["event"] == "Ops · resume":
+                    since = max(since, c.timeline[-1]["at"])
+                elapsed = datetime.now(timezone.utc) - datetime.fromisoformat(since)
                 if elapsed.total_seconds() < delay:
                     continue
                 if c.reminders:

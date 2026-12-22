@@ -142,6 +142,24 @@ def test_takeover_cannot_reuse_stale_confirmation(sandbox):
         assert not applied
 
 
+def test_resume_restarts_idle_window_without_another_reminder(sandbox):
+    make, _, _ = sandbox
+    with make() as client:
+        cid = start(client)
+        desk = client.app.state.desk
+        c = desk.store.chats[cid]
+        client.portal.call(desk.tick, 0)
+        client.portal.call(desk.tick, 0)
+        assert c.takeover and c.reminders == 1
+        c.messages[-1].at = "2020-01-01T00:00:00+00:00"
+        path = f"/api/conversations/{cid}/takeover"
+        client.post(path, auth=AUTH, json={"action": "resume"}).raise_for_status()
+        client.portal.call(desk.tick, 1800)
+        assert not c.takeover
+        client.portal.call(desk.tick, 0)
+        assert c.takeover and len(c.messages) == 2
+
+
 def test_expired_date_requires_new_consent(sandbox):
     make, _, applied = sandbox
     with make() as client:
