@@ -30,8 +30,8 @@ def test_invalid_or_privileged_tools_rejected(bad):
 async def test_persistent_context_and_no_consent_after_aside(tmp_path):
     replies = [
         call("arrange_redelivery", language="en", day_offset=1, slot="morning"),
-        call("answer_question", language="hinglish", answer="Main Dellivery ki virtual assistant hoon."),
-        call("answer_question", language="en", answer="Sorry, I meant your missed delivery."),
+        call("answer_question", subject="other", language="hinglish", answer="Main Dellivery ki virtual assistant hoon."),
+        call("answer_question", subject="other", language="en", answer="Sorry, I meant your missed delivery."),
     ]
     prompts = []
 
@@ -66,7 +66,7 @@ async def test_persistent_context_and_no_consent_after_aside(tmp_path):
 
 @pytest.mark.parametrize("unsafe", ["Pay at https://fake.com", "Free delivery!", "Your slot is booked."])
 async def test_no_unverified_claims(unsafe):
-    msg = call("answer_question", language="en", answer=unsafe)
+    msg = call("answer_question", subject="other", language="en", answer=unsafe)
     data = {"choices": [{"message": msg}], "usage": {"prompt_tokens": 1, "completion_tokens": 5}}
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=data))) as cli:
         store = Store(":memory:")

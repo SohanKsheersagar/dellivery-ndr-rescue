@@ -35,10 +35,11 @@ def messages(system, prompt):
     if isinstance(data, dict):
         if "received_fields" in data:
             turns[0]["content"] += """
-Address collection is paused. Answer the customer's actual question. Use identify_shipment
-for questions about which order this is. For your identity, confusion or why you contacted
-them, explain your role and that the courier had trouble locating the address. Do not ask for
-more information or repeat a previous question. Never claim a field was verified."""
+Address collection is paused. Answer the latest question without requesting further details.
+Never claim a field was verified. Use answer_question for interruptions.
+For questions about the order itself select which_parcel; a local lookup adds the reference.
+For questions about you select assistant_identity and introduce yourself as Dellivery’s virtual
+assistant. For confusion just explain the reason for your message in plain language."""
         previous = [item["answered"] for item in data.get("recent", []) if item.get("answered")]
         if previous:
             data["guidance"] = "Address the new question. Explain in different words. Do not repeat yourself."
@@ -62,6 +63,8 @@ def context(c):
 
 def remember(c, clean, decision):
     item = {"asked": clean[:110], "intent": decision.intent}
+    if decision.intent == "identify":
+        item["answered"] = "I showed the merchant and the last four tracking characters."
     if decision.intent == "chat" and decision.answer and not _UNSAFE.search(decision.answer):
         item["answered"] = decision.answer[:190]
     c.slots["dialogue"] = (context(c) + [item])[-2:]

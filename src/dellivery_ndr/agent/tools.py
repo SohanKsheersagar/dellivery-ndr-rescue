@@ -1,5 +1,6 @@
 """The model may propose one typed step. Only the desk can commit a change."""
 from inspect import getdoc, signature
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,6 +14,8 @@ class Request(BaseModel):
 
 
 class Question(Request):
+    subject: Literal["assistant_identity", "which_parcel", "other"] = Field(
+        description="Distinguish who is speaking from which parcel this concerns.")
     answer: str = Field(min_length=2, max_length=280)
 
 
@@ -23,12 +26,9 @@ class Delivery(Request):
 
 def answer_question(args: Question):
     """Answer a question directly, clarify ambiguity, or gently refocus unrelated chat."""
+    if args.subject == "which_parcel":
+        return Decision(language=args.language, intent="identify", answer=args.answer)
     return Decision(language=args.language, intent="chat", answer=args.answer)
-
-
-def identify_shipment(args: Request):
-    """Look up which delivery, order, merchant or parcel this is. Use even while collecting fields."""
-    return Decision(language=args.language, intent="identify")
 
 
 def arrange_redelivery(args: Delivery):
@@ -67,7 +67,7 @@ def end_abuse(args: Request):
 
 
 TOOLS = {fn.__name__: fn for fn in (
-    identify_shipment, answer_question, arrange_redelivery, switch_to_prepaid, update_address,
+    answer_question, arrange_redelivery, switch_to_prepaid, update_address,
     return_parcel, handoff, decline_offer, end_abuse,
 )}
 

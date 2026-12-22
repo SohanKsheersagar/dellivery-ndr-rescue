@@ -23,7 +23,7 @@ def identify(c, language):
     repeated = len(c.slots.get("dialogue", [])) > 1 and c.slots["dialogue"][-2]["intent"] == "identify"
     if repeated:
         return {
-            Language.EN: f"Look for a {brand} order with tracking ending in {suffix}. If you don't recognize it, please don't share your address.",
+            Language.EN: f"Look for your {brand} order with tracking ending in {suffix}. If you don't recognize it, please don't share your address.",
             Language.HINGLISH: f"{brand} ke order mein tracking ke aakhri chaar akshar {suffix} dekhiye. Agar order yaad nahi hai, apna pata share mat kijiye.",
             Language.HI: f"{brand} के ऑर्डर में ट्रैकिंग के अंत में {suffix} देखें। ऑर्डर पहचान में नहीं आता तो पता साझा न करें।",
             Language.TA: f"{brand} ஆர்டரில் {suffix} என முடியும் எண்ணைச் சரிபாருங்கள். ஆர்டர் நினைவில் இல்லை என்றால் முகவரியைப் பகிர வேண்டாம்.",

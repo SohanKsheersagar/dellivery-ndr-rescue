@@ -18,7 +18,7 @@ async def address_chat():
         body = json.loads(request.content)
         prompts.append(body["messages"])
         tool = {"name": "answer_question", "arguments": json.dumps({
-            "language": "en", "answer": answers.pop(0),
+            "language": "en", "subject": "other", "answer": answers.pop(0),
         })}
         return httpx.Response(200, json={
             "choices": [{"message": {"tool_calls": [{"function": tool}]}}],
@@ -105,7 +105,9 @@ async def test_lookup_resolves_locally_not_in_cache(address_chat):
 
     def lookup(request):
         prompts.append(request.content.decode())
-        tool = {"name": "identify_shipment", "arguments": '{"language":"en"}'}
+        tool = {"name": "answer_question", "arguments": json.dumps({
+            "language": "en", "subject": "which_parcel", "answer": "I can look that up.",
+        })}
         return httpx.Response(200, json={"choices": [{"message": {"tool_calls": [{"function": tool}]}}],
                                         "usage": {"prompt_tokens": 10, "completion_tokens": 8}})
 
@@ -119,3 +121,12 @@ async def test_lookup_resolves_locally_not_in_cache(address_chat):
     assert chat.pending.address.pincode == "560010"
     assert all(secret not in str(prompts) for secret in ("560010", "Test Merchant", "private-awb"))
     assert not desk.tms.method_calls
+
+
+async def test_asking_who_is_speaking_before_lookup(address_chat):
+    desk, chat, prompts, answers = address_chat
+    await desk.receive(chat, "560010")
+    answers.append("I am Dellivery's virtual assistant.")
+    assert "virtual assistant" in await desk.receive(chat, "Who are you?")
+    assert chat.pending.address.pincode == "560010" and not chat.pending.address.line1
+    assert len(prompts) == 1 and "560010" not in str(prompts)
