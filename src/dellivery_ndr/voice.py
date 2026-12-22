@@ -1,4 +1,5 @@
 """Offer only the single, still-current reminder to an open customer channel."""
+from .agent.replies import standard_reminder
 from .service import TERMINAL
 
 
@@ -10,5 +11,7 @@ def voice_reminder(c, blocked):
     last = c.messages[-1]
     if last.role != "agent" or last.at > c.timeline[-1]["at"]:
         return None
-    return dict(id=last.at, text=last.text, language=c.language,
-                audio_url=f"/static/voice-{c.language}.wav")
+    call = dict(id=last.at, text=last.text, language=c.language)
+    if last.text == standard_reminder(c.language):
+        call["audio_url"] = f"/static/voice-{c.language}.wav"
+    return call

@@ -7,11 +7,12 @@ its transcript. Continue the conversation by typing in the chat. The call and
 its transcript use the same single reminder. If the customer still has not
 replied by the next deadline, the conversation goes to the NDR desk.
 
-The Docker image serves the four fixed recordings from the same app. English
-uses Kokoro. Hindi, Hinglish, and Tamil use eSpeak NG recordings. If a recording
-fails, the chat tries a matching local device voice and shows the transcript
-even when audio is unavailable. Browsers may mute the ringtone until the
-customer interacts with the page. **Answer** starts playback on demand.
+The Docker image serves four recordings of the standard reminder from the same
+app. English uses Kokoro. Hindi, Hinglish, and Tamil use eSpeak NG recordings.
+Warm brand reminders and failed recordings use a matching local device voice
+when available. The transcript remains readable without audio. Browsers may
+mute the ringtone until the customer interacts with the page. **Answer** starts
+playback on demand.
 
 Keep the chat visible for the incoming call. The reminder respects opt-out,
 desk takeover, and conversation closure. The page stops an active reminder
