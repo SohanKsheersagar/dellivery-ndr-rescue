@@ -44,7 +44,10 @@ def classify(text: str) -> str:
 
 def is_stop(text: str) -> bool:
     return bool(re.search(
-        r"^\W*(?:please\s+)?stop\b|\b(?:stop (?:texting|messaging|sending)|unsubscribe|opt[ -]?out)\b"
+        r"(?:^|[,;.!?]\s*|^no\s+)\W*(?:please\s+)?stop\b"
+        r"(?!\s+(?:(?:the|my|this)\s+)?(?:delivery|shipment|order|parcel|package|courier|wasting)\b)"
+        r"|\bstop\s+(?:texting|messaging|sending|calling|contacting)\b|\b(?:unsubscribe|opt[ -]?out)\b"
+        r"|(?<!don't )(?<!not )\bstop\s*(?:please)?[.!?]*$"
         r"|message[s]? (?:bhejna )?band karo|मैसेज बंद|செய்தி அனுப்ப வேண்டாம்",
         text, re.I,
     ))
