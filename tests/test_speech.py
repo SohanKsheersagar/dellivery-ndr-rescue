@@ -98,3 +98,18 @@ async def test_tamil_piper_produces_wav_and_falls_back(tmp_path, monkeypatch):
     worker.assert_awaited_once_with(tmp_path, ["piper", "--model", str(model), "--output-raw"], data)
     assert await speech(tmp_path, "speak", Language.TA, data) == b"fallback"
     assert worker.await_args.args[1][:3] == ["espeak-ng", "-v", "ta"]
+
+
+def test_tamil_greeting_is_synthesized_only_once(monkeypatch):
+    from dellivery_ndr.agent.policy import opening
+
+    worker = AsyncMock(return_value=b"neural audio")
+    monkeypatch.setattr("dellivery_ndr.speech.speech", worker)
+    with preview() as client:
+        c = Conversation(CID, "synthetic", language=Language.TA)
+        message(c, "agent", opening(c))
+        client.portal.call(client.app.state.desk.store.save, c)
+        for _ in range(2):
+            res = client.get(PATH + "/speak", params={"at": c.messages[-1].at})
+            assert res.content == b"neural audio"
+        worker.assert_awaited_once()

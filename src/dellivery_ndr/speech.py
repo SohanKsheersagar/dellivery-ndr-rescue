@@ -11,23 +11,12 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import kajal
-from .agent.replies import _COPY, _LANGS, _WARM
 from .service import TERMINAL
 
 WORKER = str(Path(__file__).with_suffix(".cjs"))
 MAX_BYTES = 16000 * 2 * 15
 CACHE_ENTRIES = 16
 CACHE_AUDIO_BYTES = 2 * 1024 * 1024
-# Only reviewed reply copy can share synthesized audio across conversations.
-CACHEABLE = {
-    (language, prefix + texts[index])
-    for index, language in enumerate(_LANGS)
-    for key, texts in _COPY.items()
-    if "{" not in texts[index]
-    for prefix in ("", _WARM.get("opening" if key.isupper() else key, ("",) * 4)[index])
-}
-
-
 def eligible(desk, c):
     return (c.contact not in desk.store.blocked and not c.takeover
             and c.phase not in TERMINAL and c.phase != "ready")
@@ -138,7 +127,7 @@ def routes(get_desk, find, home):
             result = await run(c, "speak", last.text.encode())
             if last is not c.messages[-1]:
                 raise HTTPException(409)
-            if key in CACHEABLE and len(result) <= CACHE_AUDIO_BYTES:
+            if len(result) <= CACHE_AUDIO_BYTES and kajal.trusted(c, last.text):
                 if len(cache) == CACHE_ENTRIES:
                     del cache[next(iter(cache))]
                 cache[key] = result

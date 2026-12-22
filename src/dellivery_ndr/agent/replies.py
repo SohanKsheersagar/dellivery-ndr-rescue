@@ -6,22 +6,22 @@ from .offers import restricted_offer
 _LANGS = (Language.EN, Language.HINGLISH, Language.HI, Language.TA)
 _GREETING = ("Hi! ", "Hi! ", "नमस्ते! ", "வணக்கம்! ")
 _OPENING_INTRO = (
-    "I'm Dellivery's delivery assistant. Your delivery didn't go through. ",
-    "Main Dellivery ka delivery assistant hoon. Aapki delivery nahi ho paayi. ",
-    "मैं Dellivery का डिलीवरी असिस्टेंट हूँ। आपकी डिलीवरी नहीं हो पाई। ",
+    "I'm Dellivery’s virtual assistant. We couldn't deliver your parcel. ",
+    "Main Dellivery ki virtual assistant hoon. Aapka parcel deliver nahi ho paaya. ",
+    "मैं Dellivery की वर्चुअल असिस्टेंट हूँ। आपका पार्सल नहीं पहुँच पाया। ",
     "நான் Dellivery-யின் டெலிவரி உதவியாளர். உங்கள் டெலிவரி நிறைவடையவில்லை. ",
 )
 _COPY = {
     "CUSTOMER_NOT_REACHABLE": (
         "I can help arrange another delivery. When would be a good time to try again?",
-        "Main dobara delivery arrange kar sakta hoon. Dobara kab aayein?",
-        "मैं दोबारा डिलीवरी का इंतज़ाम कर सकता हूँ। पार्सल फिर कब लाएँ?",
+        "Kya main dobara delivery ke liye aapka pasandida time le sakti hoon?",
+        "हम आपका पार्सल दोबारा कब ला सकते हैं?",
         "மீண்டும் டெலிவரி செய்ய உதவ முடியும். பார்சலை எப்போது கொண்டு வரலாம்?",
     ),
     "FUTURE_DELIVERY_REQUESTED": (
         "I can help reschedule it. What day and time work for you?",
-        "Main delivery ka time badalne mein madad kar sakta hoon. Kaunsa din aur time theek rahega?",
-        "मैं डिलीवरी का समय बदलने में मदद कर सकता हूँ। कौन सा दिन और समय ठीक रहेगा?",
+        "Dobara delivery ke liye kaunsa din aur time aapko theek lagega?",
+        "हम फिर से कोशिश कर सकते हैं। कौन सा दिन और समय ठीक रहेगा?",
         "டெலிவரி நேரத்தை மாற்ற உதவ முடியும். உங்களுக்கு எந்த நாள், எந்த நேரம் வசதியாக இருக்கும்?",
     ),
     "ADDRESS_ISSUE": (

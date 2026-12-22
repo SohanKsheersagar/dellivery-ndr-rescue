@@ -15,7 +15,7 @@ MAX_LENGTH = 280
 
 
 def trusted(c, text):
-    if not text or len(text) > MAX_LENGTH or c.pending and c.pending.address:
+    if not text or len(text) > MAX_LENGTH or (c.pending and c.pending.address):
         return False
     if c.timeline and c.timeline[-1]["event"] == "Assistant answered a question":
         return True
