@@ -8,7 +8,7 @@ its transcript use the same single reminder. If the customer still has not
 replied by the next deadline, the conversation goes to the NDR desk.
 
 The Docker image serves four recordings of the standard reminder from the same
-app. English uses Kokoro. Hindi, Hinglish, and Tamil use eSpeak NG recordings.
+app. English uses Kokoro. Hindi and Hinglish use Polly Kajal. Tamil uses Piper Rasa.
 Warm brand reminders and failed recordings use a matching local device voice
 when available. The transcript remains readable without audio. Browsers may
 mute the ringtone until the customer interacts with the page. **Answer** starts
@@ -39,9 +39,16 @@ when the tab is hidden. The final outcome remains visible in chat.
 Use HTTPS or localhost for microphone access. The app accepts up to 15 seconds
 of 16 kHz mono PCM per turn. Whisper runs on the demo server. Audio stays in
 memory. Only submitted text enters the conversation. Normal privacy filtering
-applies before model inference. The agent selects an intent and the server
-synthesizes its approved response with Kokoro for English or eSpeak NG for
-Hindi, Hinglish and Tamil. Speech runs serially. Test English first. Mixed
+applies before model inference. Bedrock answers questions and proposes actions through the same
+tools as chat. English uses Kokoro. Tamil uses the
+[CC BY 4.0 Rasa female voice by tinisoft](https://huggingface.co/tinisoft/piper-ta_IN-rasa_female-medium)
+trained on AI4Bharat Rasa. The image downloads the pinned model and configuration.
+Hindi and Hinglish use Polly Kajal through a restricted API Gateway endpoint.
+Only eligible outgoing text goes to Polly. Customer audio and personal address
+confirmations stay on the host. eSpeak NG handles local fallback.
+Kajal reserves characters before sending, including failed attempts. Its
+SQLite cache persists through restarts. The 110,000 character limit is per
+database. The local speech cache keeps up to 16 eligible clips in memory. Speech runs serially. Test English first. Mixed
 language accuracy and latency vary.
 
 ### Optional Docker image
@@ -49,7 +56,7 @@ language accuracy and latency vary.
 Use a local directory containing the two ONNX model folders
 `whisper-small_timestamped` (quantized encoder and merged decoder) and
 `Kokoro-82M-v1.0-ONNX` (fp32). Keep model weights out of Git.
-BuildKit copies only these weights into the optional image.
+BuildKit copies these local weights into the optional image.
 
 ```sh
 docker build --target voice --build-context models=/path/to/models/onnx-community -t dellivery-ndr:voice .

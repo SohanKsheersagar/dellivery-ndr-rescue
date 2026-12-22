@@ -57,8 +57,8 @@ remove the AWS token and restart with `GEMINI_API_KEY` and `GEMINI_MODEL`.
 With neither credential, the app uses the offline baseline.
 
 The desk shows the configured provider and, for Bedrock, attempts and tokens
-reported for validated decisions. Qwen3 Next uses at most 4096 bytes of prompt
-content and 96 output tokens per attempt. The live SQLite database keeps
+reported for validated decisions. Qwen3 Next caps the base prompt and input at 4096 bytes before native tool
+schemas and message formatting, with 96 output tokens per attempt. The live SQLite database keeps
 hashed prompt keys and typed decisions for reuse. Each database allows 110
 attempts including failures. Recreating a database resets this limit. This
 is a pilot allowance, not an AWS account spending cap. The replay has its
@@ -66,13 +66,25 @@ own separate limit. Cache hits also appear as Bedrock decisions in the timeline.
 Timeouts, quota exhaustion and
 invalid model outputs transfer the conversation to ops without authorizing a write.
 
-The agent sees a vocabulary-filtered message, failure reason, language, weekday
-and pending state. No raw transcript, customer record, AWB or TMS credentials
+The live Bedrock node receives a vocabulary-filtered message, failure reason,
+language, weekday, pending state and the two most recent masked exchanges.
+The desk persists that context in SQLite. Each turn selects one typed tool in
+`agent/tools.py`. The model can answer a delivery question in its own words,
+clarify ambiguity, propose an action or involve an operator. The app validates
+the arguments and requires fresh consent after a conversational aside. No raw transcript, customer record, AWB or TMS credentials
 are included. Address details, STOP and explicit confirmations stay local.
 Unknown words are masked, so uncommon phrasing may need clarification. Use
 synthetic data on the free tier. Keep production data out until privacy review.
-Approved multilingual replies keep commercial promises and write status under
-application control. The model has no write tools.
+Openings, confirmations and write status use approved multilingual wording.
+The model has no write tools. Generated text is screened for unsafe claims.
+The screening and language detection can miss unfamiliar phrasing.
+
+Run `PYTHONPATH=src python -m scripts.dialogue_scenarios --live` to test the
+deployed reasoning path against six synthetic multi-turn scenarios. This uses
+real Bedrock and mocked TMS writes, with up to 40 cumulative inference attempts
+in a separate local evaluation ledger. Cached attempts are reported separately.
+The 300-case assessment replay below uses the earlier classification path,
+so its score does not measure these new tools.
 
 The TMS client retries transient errors up to five attempts with exponential
 backoff and equal jitter, honors 429 Retry-After and reuses the same write key.

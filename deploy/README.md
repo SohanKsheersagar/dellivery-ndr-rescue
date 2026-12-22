@@ -30,3 +30,16 @@ Only synthetic shipments belong here. No telephone provider is configured.
   failed, delete only accio-review after checking its identity. Stopping it
   does not end billing. The IAM role and imported SSH public key can then
   be removed. The project-wide USD 20 budget email is an alert only.
+
+## Reviewer speech
+
+Deploy `deploy/kajal.yml` as the regional stack `accio-review-speech` with
+HostIP set to the server IPv4. The gateway requires that IP and an API key.
+Store the Gateway URL and the value of KeyId in a root-only environment file
+as KAJAL_URL and KAJAL_KEY. Pass it to Docker as a second env file.
+Do not put either value in the browser or Git. The gateway role only allows
+Mumbai synthesis until expiry. Its usage plan adds a 200-request monthly
+quota. The application reserves up to 110,000 characters across both months.
+The one-time Lightsail deletion does not remove the CloudFormation stack.
+The gateway and its synthesis permission expire at the same instant. Delete
+the expired stack from CloudFormation to remove the remaining resources.
