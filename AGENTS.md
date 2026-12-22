@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Before starting any task, read and follow `agents.local.md` if present.
+
 Guidance for any AI agent working in this repo. Read this first, along with
 `PROBLEM_STATEMENT.md` (the spec) and the pilot pack in
 `1797832543967-dellivery_pack_v1/`.
