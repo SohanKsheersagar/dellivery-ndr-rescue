@@ -26,6 +26,7 @@ def _bool(name: str, default: bool) -> bool:
 class TmsConfig:
     base_url: str = os.getenv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net")
     default_key: str = os.getenv("TMS_API_KEY", "")
+    poll_enabled: bool = field(default_factory=lambda: _bool("TMS_POLL", True))
     rate_limit_per_minute: int = int(os.getenv("TMS_RATE_LIMIT", "30"))
     max_attempts: int = int(os.getenv("TMS_MAX_ATTEMPTS", "5"))
     timeout_s: float = float(os.getenv("TMS_TIMEOUT_S", "15"))

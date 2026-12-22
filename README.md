@@ -94,6 +94,9 @@ request paths and bodies, and mount private persistent storage. The DB contains
 customer transcripts and addresses. Only one process should own it.
 The default tenant key is read from the environment. Extra eval keys live in
 memory and must be supplied via the start hook again after restart.
+For a reviewer deployment, set `TMS_API_KEY` to a dedicated synthetic tenant
+and `TMS_POLL=0` to retain write access for that tenant across restarts while
+importing only the shipments explicitly started via the eval hook.
 
 ```sh
 docker build -t dellivery-ndr .

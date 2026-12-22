@@ -74,7 +74,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
                     cfg.tms.default_key, agent=agent)
         app.state.desk = desk
         jobs = [asyncio.create_task(timers(desk, cfg.agent.reminder_delay_s))]
-        if cfg.tms.default_key:
+        if cfg.tms.default_key and cfg.tms.poll_enabled:
             jobs.append(asyncio.create_task(poll(desk, cfg.tms.default_key)))
         try:
             yield

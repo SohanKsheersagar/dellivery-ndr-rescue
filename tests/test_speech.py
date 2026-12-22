@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from dellivery_ndr.config import Config, TmsConfig
 from dellivery_ndr.main import create_app
 from dellivery_ndr.speech import MAX_BYTES
-from dellivery_ndr.store import message
+from dellivery_ndr.store import message, tenant
 from dellivery_ndr.types import Conversation
 
 CID = "X" * 32
@@ -25,6 +25,16 @@ def test_speech_requires_both_sandbox_and_local_runtime(enabled, home):
     with preview(enabled, home) as client:
         assert client.post(PATH + "/listen", content=PCM, headers=HEADERS).status_code == 404
         assert client.get(PATH + "/speak", params={"at": "x"}).status_code == 404
+
+
+def test_synthetic_tenant_reconnects_without_bulk_polling(monkeypatch):
+    poll = AsyncMock()
+    monkeypatch.setattr("dellivery_ndr.main.poll", poll)
+    monkeypatch.setenv("TMS_POLL", "0")
+    cfg = Config(database=":memory:", eval_hooks=True, tms=TmsConfig(default_key="demo"))
+    with TestClient(create_app(cfg)) as client:
+        assert client.app.state.desk.keys == {tenant("demo"): "demo"}
+    poll.assert_not_called()
 
 
 def test_speech_is_a_draft_and_only_last_assistant_reply_can_play(monkeypatch):
