@@ -18,6 +18,8 @@
 .control-head { justify-content: space-between; font-size: .83rem; }
 .control-actions { margin-top: 8px; }
 .control-actions:empty, .control-actions:not(:has(:not([hidden]))) { display: none; }
+#simulate { padding: 8px 12px; border-radius: 8px; background: white; border: 1px solid #d7cbea; font-size: .82rem; font-weight: 650; }
+#simulate:hover { text-decoration: underline; }
 .control-actions select { font-size: .8rem; }
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .primary:hover:not(:disabled) { background: #392084; color: #fff; }

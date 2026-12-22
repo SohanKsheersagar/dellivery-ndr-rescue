@@ -50,3 +50,9 @@ button:disabled { opacity: .55; cursor: default; }
   body { padding: 0; }
   .chat { height: 100dvh; border: 0; border-radius: 0; }
 }
+#simulation { background: #e0f6ea; border-bottom-color: #abd9c6; }
+.call-label { font-size: .67rem; font-weight: 700; letter-spacing: .09em; color: #24654f; }
+#call-status { font-size: 1.07rem; font-weight: 650; margin-top: 5px; }
+#simulation .voice-actions { flex-wrap: wrap; }
+#end-call { background: #ae3539; border-color: #ae3539; }
+#simulation button { font-size: .88rem; }

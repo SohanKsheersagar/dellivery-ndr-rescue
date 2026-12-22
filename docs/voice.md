@@ -23,3 +23,42 @@ For a quick pilot walkthrough, start the app with `REMINDER_DELAY_S=10`, open
 a fresh customer chat, and wait for the call before replying. A browser
 regression with fixture responses runs through `python tests/voice_browser.py`
 with Python Playwright and Chrome installed.
+
+## Simulate a two-way reviewer call
+
+Use only synthetic shipments. This opt-in feature runs separately from the timed
+reminder. A reviewer opens an active shipment in the desk and selects **Simulate
+voice call**, then **Answer**. Choose **Speak**, allow microphone access, say
+“Please deliver tomorrow in the evening” and choose **Finish speaking**.
+Review the [draft transcript](browser/transcription.png), correct it if needed
+and press **Send** to hear the [agent response](browser/call.png). The simulation
+uses the actual sandbox chat. Sending a confirmation can change the sandbox
+shipment. No phone is dialed. The call ends on takeover, opt-out, closure or
+when the tab is hidden. The final outcome remains visible in chat.
+
+Use HTTPS or localhost for microphone access. The app accepts up to 15 seconds
+of 16 kHz mono PCM per turn. Whisper runs on the demo server. Audio stays in
+memory. Only submitted text enters the conversation. Normal privacy filtering
+applies before model inference. The agent selects an intent and the server
+synthesizes its approved response with Kokoro for English or eSpeak NG for
+Hindi, Hinglish and Tamil. Speech runs serially. Test English first. Mixed
+language accuracy and latency vary.
+
+### Optional Docker image
+
+Use a local directory containing the two ONNX model folders
+`whisper-small_timestamped` (quantized encoder and merged decoder) and
+`Kokoro-82M-v1.0-ONNX` (fp32). Keep model weights out of Git.
+BuildKit copies only these weights into the optional image.
+
+```sh
+docker build --target voice --build-context models=/path/to/models/onnx-community -t dellivery-ndr:voice .
+docker run --rm --env-file .env -e EVAL_HOOKS=1 -e TMS_API_KEY= -p 127.0.0.1:8085:8080 -v voice-data:/data dellivery-ndr:voice
+```
+
+The standard image keeps the voice simulator disabled. On a native host,
+set `SPEECH_HOME` to a directory with the above folders in `models/onnx-community`
+and with `@huggingface/transformers@3.8.1` and `kokoro-js@1.2.1` installed
+in its node_modules. Node.js and espeak-ng must be on PATH. Both the runtime
+and `EVAL_HOOKS=1` are required. Keep reviewer access private and disable
+sandbox routes after review.

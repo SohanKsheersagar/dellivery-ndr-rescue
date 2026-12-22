@@ -1,3 +1,4 @@
+import { simulation } from "./call.js";
 import { api, byId, showMessages, terminal } from "./ui.js";
 import { voiceReminder } from "./voice.js";
 
@@ -7,6 +8,8 @@ const input = byId("text");
 const notice = byId("notice");
 const history = byId("history");
 const voice = voiceReminder(input);
+const call = url && new URLSearchParams(location.search).get("call") === "1"
+  ? simulation(url, input) : null;
 let chat = null;
 let busy = false;
 let refreshing = false;
@@ -41,10 +44,12 @@ async function refresh() {
     chat = result;
     paint();
     const unavailable = document.hidden || chat.blocked || terminal(chat.phase);
-    voice.sync(unavailable ? null : chat.voice_reminder);
+    if (call) call.sync(chat);
+    else voice.sync(unavailable ? null : chat.voice_reminder);
   } catch (error) {
     if (version !== startVersion) return;
     voice.sync(null);
+    call?.end();
     notice.hidden = false;
     if (error.status === 404) {
       missing = true;
@@ -62,6 +67,7 @@ async function refresh() {
 async function send(text) {
   if (!text || !chat || busy || missing) return;
   busy = true;
+  call?.sending();
   version++;
   voice.sync(null);
   paint();

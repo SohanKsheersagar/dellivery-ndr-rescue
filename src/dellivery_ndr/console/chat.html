@@ -14,6 +14,17 @@
       <span class="mark" aria-hidden="true">d.</span>
       <div><h1>Dellivery</h1><p>Delivery support</p></div>
     </header>
+    <section id="simulation" class="voice" aria-label="Call simulation" hidden>
+      <p class="call-label">REVIEWER DEMO · NO PHONE CALL</p>
+      <p id="call-status" role="status"></p>
+      <div class="voice-actions">
+        <button id="answer-call" type="button">Answer</button>
+        <button id="talk" type="button" hidden>Speak</button>
+        <button id="replay" class="secondary" type="button" hidden>Replay</button>
+        <button id="end-call" type="button">Decline</button>
+      </div>
+      <p class="hint">Use test data only. Speech is processed on the demo server. Send posts to this sandbox chat.</p>
+    </section>
     <section class="voice" id="voice" aria-label="Voice reminder" hidden>
       <p id="voice-status" role="status"></p>
       <p id="voice-caption" hidden></p>

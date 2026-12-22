@@ -38,6 +38,8 @@ export function showDetail(chat, busy) {
   const closed = terminal(chat.phase) || chat.blocked;
   const pending = chat.phase === "ready";
   byId("owner").textContent = closed ? "Conversation ended" : chat.takeover ? "NDR desk in control" : "Assistant in control";
+  byId("simulate").hidden = !chat.simulate || closed || pending || chat.takeover;
+  byId("simulate").href = "/chat?call=1#" + encodeURIComponent(chat.id);
   const toggle = byId("toggle-owner");
   toggle.hidden = closed || chat.manual_only || (pending && chat.takeover);
   toggle.textContent = chat.takeover ? "Resume assistant" : "Take over";
