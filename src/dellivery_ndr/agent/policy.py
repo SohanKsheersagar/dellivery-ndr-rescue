@@ -8,6 +8,7 @@ from ..store import event
 from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
 from .address import find_pincode, parse_address
 from .dates import parse_slot, positive_timing, reattempt_date, requested_date
+from .dialogue import conversational
 from .gemini import Decision, interpret
 from .intent import intent_for, is_stop, safety_intent
 from .language import detect_language
@@ -123,6 +124,10 @@ async def handle_turn(agent, c: Conversation, text: str) -> str:
         return _reset(c, "redirect")
 
     decision = await interpret(agent, c, text, _today(c))
+    if decision and decision.intent == "chat":
+        if answer := conversational(c, decision):
+            return answer
+        decision = None
     if decision is None or decision.intent == "handoff":
         if decision:
             c.language = decision.language

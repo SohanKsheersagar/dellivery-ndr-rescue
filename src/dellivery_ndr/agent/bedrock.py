@@ -1,11 +1,14 @@
 """Bounded Mumbai inference for the pilot desk and assessment replay."""
 import hashlib
+import json
 from types import SimpleNamespace
 
 import httpx
 from pydantic_ai.exceptions import AgentRunError
 
 from .gemini import Decision, _INSTRUCTIONS
+from .dialogue import LIVE, messages
+from .tools import DEFINITIONS, dispatch
 
 REGION = "ap-south-1"
 MODEL = "qwen.qwen3-next-80b-a3b-instruct"
@@ -27,10 +30,10 @@ def cache_key(prompt):
     return hashlib.sha256((MODEL + SYSTEM + prompt).encode()).hexdigest()
 
 
-def request_body(prompt):
-    if len((SYSTEM + prompt).encode()) > 4096:
+def request_body(prompt, system=SYSTEM):
+    if len((system + prompt).encode()) > 4096:
         raise AgentRunError("Bedrock input limit exceeded")
-    return {"model": MODEL, "messages": [{"role": "system", "content": SYSTEM},
+    return {"model": MODEL, "messages": [{"role": "system", "content": system},
                                          {"role": "user", "content": prompt}],
             "temperature": 0, "max_tokens": MAX_TOKENS}
 
@@ -41,6 +44,7 @@ def parse(data):
 
 
 class LiveBedrock:
+    dialogue = True
     provider_label = "Bedrock"
 
     def __init__(self, client, db):
@@ -68,13 +72,15 @@ class LiveBedrock:
         return dict(attempts=attempts, limit=LIVE_LIMIT, reported_tokens=tokens)
 
     async def run(self, prompt, timeout):
-        key = cache_key(prompt)
+        body = request_body(prompt, LIVE)
+        body["messages"] = messages(LIVE, prompt)
+        body.update(tools=DEFINITIONS, tool_choice="required")
+        key = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         cached = self.db.execute(
             "SELECT decision FROM bedrock_calls WHERE digest=? AND decision IS NOT NULL", (key,)
         ).fetchone()
         if cached:
             return SimpleNamespace(output=Decision.model_validate_json(cached[0]))
-        body = request_body(prompt)
         # Reserve before dispatch. Even a timed-out request can be billed.
         with self.db:
             row = self.db.execute(
@@ -87,7 +93,7 @@ class LiveBedrock:
         response.raise_for_status()
         try:
             data = response.json()
-            decision = parse(data)
+            decision = dispatch(data["choices"][0]["message"])
             usage = data["usage"]
             counts = usage["prompt_tokens"], usage["completion_tokens"]
             if any(type(n) is not int or not 0 <= n <= 100000 for n in counts):

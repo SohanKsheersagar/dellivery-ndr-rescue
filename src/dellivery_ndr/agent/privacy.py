@@ -8,6 +8,29 @@ from .replies import _COPY
 
 # Extend the public vocabulary with synthetic utterances, never customer transcripts.
 _DIALOGUE = """
+delivery assistant virtual missed didn't couldn't reach sorry arrange reschedule parcel package
+shift move moved moving relocated old new previous current location place wrong lost away out
+drop by leave with neighbor colleague collect pick up office reception downstairs upstairs
+come earlier later instead soon fine flexible around available unavailable before after sunset
+sort help handle fix resolve issue problem another option anything else rather prefer choose
+someone somebody anyone person over team agent connect supervisor representative support complaint
+sending sent last thing changed mind use anymore keep still want actually again cancel instead
+explain clarify which what why where when how whose real genuine legit please understand
+football score movie joke politics cricket news weather capital write poem recipe tell song
+virtual hun hoon hu delivery madad karne sakti sakta paayi nahi hui thi samajh gaya gayi
+Hi hello hey namaste who's who are you what do you mean what are you speaking dude
+which company is this why are you messaging contacting texting calling me where from
+can you explain again in simple words sorry don't understand confused already said
+are you a real person bot robot agent assistant why was it missed what happened
+is this legit scam safe genuine trust help thanks okay please switch English Hindi Tamil Hinglish
+talk tell speak say repeat language did just asked asking tell again what about that
+kon kaun koun hai hain hein aap ap app ho tum tu bhai yaar kya bol rahe ho
+kyu kyun kis liye kahan kaha se baat kar rhe bol rahi ho batao samajh nahi aaya
+kaunsi konsi company matlab kaise madad kr sakte h mujhe samjhao fir dobara
+नमस्ते कौन हो आप कहाँ से बोल रहे हैं क्या बात है क्यों मुझे समझ नहीं आया बताइए
+आपका नाम क्या है किस कंपनी से किसलिए संपर्क कर रहे हो हिंदी में बताओ
+வணக்கம் நீங்கள் யார் நீங்க யாரு என்ன சொல்கிறீர்கள் புரியவில்லை ஏன் அழைக்கிறீர்கள் தமிழில் பேசுங்கள்
+எந்த நிறுவனத்திலிருந்து பேசுகிறீர்கள் உதவ முடியுமா சொல்லுங்கள் எனக்கு புரியல
 I won't be around until tomorrow night. Could somebody else accept it on my behalf?
 My mother father wife brother sister will be there but they don't have change with them.
 Is there any other way to settle up digitally before the courier arrives?
@@ -49,6 +72,6 @@ def public_message(text: str) -> str:
     visible = sum(word in _PUBLIC for word in words)
     hidden = len(words) - visible
     # A lone surviving word like "today" can change an unrelated question into a booking.
-    if hidden and (visible < 2 or hidden > visible):
+    if hidden and (visible < 2 or hidden >= visible):
         return ""
     return " ".join(word if word in _PUBLIC else "[redacted]" for word in words)
