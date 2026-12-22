@@ -36,8 +36,24 @@ button.secondary:hover:not(:disabled) { background: #edf5f1; }
 .bubble small { display: block; margin-bottom: 4px; color: var(--muted); font-size: .69rem; }
 .bubble p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .94rem; line-height: 1.46; }
 .empty { text-align: center; font-size: .83rem; padding-top: 15px; color: var(--muted); }
-footer { background: #fff; border-top: 1px solid #d6e2dc; padding: 12px 16px; }
-form { display: flex; gap: 8px; align-items: flex-end; }
+footer { background: #fff; border-top: 1px solid #d6e2dc; padding: 12px 16px; max-height: 62dvh; overflow-y: auto; }
+#composer { display: flex; gap: 8px; align-items: flex-end; }
+#address-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 8px 10px;
+  padding: 11px 12px; margin-bottom: 10px; background: #f6faf7;
+  border: 1px solid #cadbd3; border-radius: 12px;
+}
+#address-card .card-title { grid-column: 1 / -1; font-size: .82rem; font-weight: 700; color: #174e40; }
+#address-card .full { grid-column: 1 / -1; }
+#address-card .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#address-card label { font-size: .74rem; font-weight: 600; color: var(--muted); }
+#address-card input {
+  width: 100%; min-width: 0; padding: 7px 10px; font: inherit; font-size: .92rem;
+  color: inherit; background: #fff; border: 1px solid #c8d8d0; border-radius: 8px;
+}
+#address-error { margin-top: 0; font-size: .78rem; }
+#address-submit { padding: 9px 12px; font-size: .9rem; }
+@media (max-width: 400px) { #address-card { grid-template-columns: 1fr; } }
 textarea, button { border-radius: 9px; border: 1px solid #c8d8d0; padding: 10px 12px; font: inherit; }
 textarea { flex: 1; min-width: 0; min-height: 43px; max-height: 125px; resize: vertical; }
 button { color: #fff; background: #17684f; border-color: #17684f; font-weight: 650; cursor: pointer; }

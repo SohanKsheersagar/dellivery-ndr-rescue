@@ -7,13 +7,19 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi.testclient import TestClient
 
 from dellivery_ndr.agent.gemini import Decision
+from dellivery_ndr.agent.graph import run_turn
+from dellivery_ndr.agent.replies import reply
+from dellivery_ndr.config import Config, TmsConfig
+from dellivery_ndr.main import create_app
 from dellivery_ndr.pii import has_address_like_pii, scrub_text
 from dellivery_ndr.service import Desk
 from dellivery_ndr.store import Store
+from dellivery_ndr.tms.client import TmsClient
 from dellivery_ndr.tms.endpoints import Tms
-from dellivery_ndr.types import NdrEvent, ReasonCode, Shipment
+from dellivery_ndr.types import Address, Conversation, Customer, Language, NdrEvent, ReasonCode, Shipment
 
 
 def _mock_agent(answer: str = "Item is 1x Cotton Shirt."):
@@ -125,3 +131,64 @@ async def test_tms_opt_out_during_refresh_stops_receive_and_blocks_contact(text,
         assert len(c.messages) == before_msgs
     finally:
         desk.store.db.close()
+
+
+def _regression_client(tmp_path, monkeypatch, agent, reason=ReasonCode.COD_NOT_READY):
+    tms = AsyncMock(spec=Tms)
+    tms.client = AsyncMock(spec=TmsClient)
+    tms.get_ndr.side_effect = lambda awb, key: NdrEvent(
+        f"NDR_{awb}", awb, reason_code=reason,
+        address=Address("Old St", city="Bengaluru", pincode="560001"),
+        customer=Customer(phone=f"90000{awb[-5:]}", preferred_language="en"),
+    )
+    tms.get_shipment.side_effect = lambda awb, key: Shipment(awb=awb, opted_out=False)
+    tms.check_pincode.side_effect = lambda pin, key: {"serviceable": pin == "560001"}
+    tms.update_address.return_value = (Shipment(awb="DLV", opted_out=False), False)
+    monkeypatch.setattr("dellivery_ndr.main.select_agent", lambda *_: agent)
+    cfg = Config(database=str(tmp_path / "reg.sqlite3"), eval_hooks=True,
+                 ops_password="secret", tms=TmsConfig(default_key=""))
+    return TestClient(create_app(cfg, tms)), tms
+
+
+def test_paid_question_with_address_zero_llm_calls_both_endpoints(tmp_path, monkeypatch):
+    text = "Is the parcel already paid? I am at 14 Church Road, Bengaluru."
+    agent = SimpleNamespace(dialogue=True, provider_label="Mock", run=AsyncMock())
+    client, _ = _regression_client(tmp_path, monkeypatch, agent)
+    expected = reply(Conversation("x", "y", language=Language.EN), "secure_address")
+    with client:
+        for idx, path in enumerate(("/api/chat/{cid}/messages", "/api/eval/conversations/{cid}/messages")):
+            cid = client.post("/api/eval/conversations", json={"awb": f"DLV1000{idx}", "tms_api_key": "k"}).json()["conversation_id"]
+            res = client.post(path.format(cid=cid), json={"text": text})
+            assert res.status_code == 200 and res.json()["messages"] == [{"text": expected}]
+            agent.run.assert_not_awaited()
+            assert client.get(f"/api/chat/{cid}").json()["needs_address"] is True
+            timeline = client.get(f"/api/conversations/{cid}", auth=("desk", "secret")).json()["timeline"]
+            joined = " ".join(e["event"] for e in timeline).casefold()
+            assert "14 church road" not in joined and "church road" not in joined
+
+
+@pytest.mark.parametrize(("text", "decision"), [
+    ("Kya item hai isme?", Decision(language="hinglish", intent="chat", subject="item_details", answer="Isme 1x Kurta hai.")),
+    ("Deliver at 6 pm", Decision(language="en", intent="reattempt", slot="evening")),
+])
+async def test_non_address_queries_reach_llm_once(text, decision):
+    assert has_address_like_pii(text) is False
+    agent = SimpleNamespace(dialogue=True, provider_label="Mock", run=AsyncMock(return_value=SimpleNamespace(output=decision)))
+    assert await run_turn(agent, Conversation("id", "awb"), text)
+    assert agent.run.await_count == 1
+
+
+def test_eval_text_only_address_flow_confirms_before_tms_write(tmp_path, monkeypatch):
+    agent = SimpleNamespace(dialogue=True, provider_label="Mock", run=AsyncMock())
+    client, tms = _regression_client(tmp_path, monkeypatch, agent, reason=ReasonCode.ADDRESS_ISSUE)
+    with client:
+        cid = client.post("/api/eval/conversations", json={"awb": "DLV20001", "tms_api_key": "k"}).json()["conversation_id"]
+        res = client.post(f"/api/eval/conversations/{cid}/messages",
+                          json={"text": "Update my address to Flat 7, Pilot Road, near Test Library, PIN 560001"})
+        assert res.status_code == 200
+        state = client.get(f"/api/chat/{cid}").json()
+        assert state["phase"] == "confirming" and state["needs_address"] is False
+        tms.update_address.assert_not_awaited()
+        assert client.post(f"/api/eval/conversations/{cid}/messages", json={"text": "yes"}).status_code == 200
+        tms.update_address.assert_awaited_once()
+        assert client.get(f"/api/chat/{cid}").json()["phase"] == "done"

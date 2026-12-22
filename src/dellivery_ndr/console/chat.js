@@ -1,3 +1,4 @@
+import { addressCard } from "./address-card.js";
 import { simulation } from "./call.js";
 import { api, byId, showMessages, terminal } from "./ui.js";
 import { voiceReminder } from "./voice.js";
@@ -15,6 +16,19 @@ let busy = false;
 let refreshing = false;
 let missing = !url;
 let version = 0;
+const card = url ? addressCard(url, {
+  onBefore: () => { busy = true; version++; paint(); },
+  onAfter: (result) => {
+    if (chat && result) {
+      chat.needs_address = Boolean(result.needs_address);
+      chat.phase = result.phase;
+    }
+    version++;
+    busy = false;
+    paint();
+  },
+  onRefresh: refresh,
+}) : null;
 
 function paint() {
   const blocked = chat?.blocked || chat?.phase === "opted_out";
@@ -25,6 +39,7 @@ function paint() {
   input.disabled = busy;
   byId("send").disabled = busy;
   byId("stop").disabled = busy;
+  card?.sync(missing ? null : chat, busy);
   if (!chat) return;
   const atBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 40;
   showMessages(byId("transcript"), chat.messages, true);

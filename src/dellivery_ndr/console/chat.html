@@ -39,6 +39,27 @@
       <div id="transcript" role="log" aria-label="Conversation messages"></div>
     </div>
     <footer>
+      <form id="address-card" hidden novalidate>
+        <p class="card-title">Update delivery address</p>
+        <div class="field full">
+          <label for="addr-line1">House / Flat &amp; Street</label>
+          <input id="addr-line1" name="line1" type="text" autocomplete="street-address" maxlength="160" required>
+        </div>
+        <div class="field full">
+          <label for="addr-landmark">Landmark</label>
+          <input id="addr-landmark" name="landmark" type="text" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label for="addr-city">City</label>
+          <input id="addr-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required>
+        </div>
+        <div class="field">
+          <label for="addr-pincode">6-digit PIN code</label>
+          <input id="addr-pincode" name="pincode" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" required>
+        </div>
+        <p id="address-error" class="hint error full" role="alert" hidden></p>
+        <button id="address-submit" class="full" type="submit">Check PIN &amp; continue</button>
+      </form>
       <form id="composer" hidden>
         <textarea id="text" aria-label="Message" rows="1" maxlength="2000" placeholder="Type a message" required></textarea>
         <button id="send" type="submit">Send</button>

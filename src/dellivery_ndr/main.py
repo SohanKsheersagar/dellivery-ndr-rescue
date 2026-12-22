@@ -14,7 +14,9 @@ from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
 from . import ops, speech
+from .address_form import FormError, submit_address
 from .agent.gemini import provider_name, select_agent
+from .agent.policy import needs_address_form
 from .config import Config, config
 from .service import Desk
 from .store import Store, tenant
@@ -34,6 +36,13 @@ class Start(BaseModel):
 
 class Turn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class AddressFormBody(BaseModel):
+    line1: str = Field(default="", max_length=300)
+    landmark: str = Field(default="", max_length=300)
+    city: str = Field(default="", max_length=200)
+    pincode: str = Field(default="", max_length=32)
 
 
 async def ingest_new(desk: Desk, key: str):
@@ -134,14 +143,26 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     async def history(id: str):
         c = find(id)
         blocked = c.contact in app.state.desk.store.blocked
-        return dict(messages=[asdict(m) for m in c.messages], phase=c.phase,
-                    call_available=simulate and speech.eligible(app.state.desk, c),
-                    blocked=blocked, voice_reminder=voice_reminder(c, blocked))
+        return dict(
+            messages=[asdict(m) for m in c.messages], phase=c.phase, takeover=c.takeover,
+            needs_address=needs_address_form(c, blocked), city_hint=str(c.slots.get("city") or ""),
+            call_available=simulate and speech.eligible(app.state.desk, c),
+            blocked=blocked, voice_reminder=voice_reminder(c, blocked),
+        )
 
     @app.post("/api/chat/{id}/messages")
     async def send(id: str, turn: Turn):
         answer = await app.state.desk.receive(find(id), turn.text)
         return {"messages": [{"text": answer}] if answer else []}
+
+    @app.post("/api/chat/{id}/address")
+    async def submit_address_form(id: str, body: AddressFormBody):
+        c = find(id)
+        try:
+            answer = await submit_address(app.state.desk, c, body.line1, body.landmark, body.city, body.pincode)
+        except FormError as exc:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        return {"messages": [{"text": answer}], "needs_address": False, "phase": c.phase}
 
     if cfg.eval_hooks:
         @app.post("/api/eval/conversations")

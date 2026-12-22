@@ -1,7 +1,8 @@
 """Select localized customer-facing copy with brand policy checks."""
 from ..brands import policy_for
 from ..types import Conversation, Language, ReasonCode
-from .copy import COPY as _COPY, GREETING, LANGS as _LANGS, OPENING_INTRO, WARM
+from .copy import COPY as _COPY, LANGS as _LANGS
+from .copy_extra import GREETING, OPENING_INTRO, WARM
 from .offers import restricted_offer
 
 

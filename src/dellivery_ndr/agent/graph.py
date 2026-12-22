@@ -8,8 +8,10 @@ from typing import Any, Callable
 
 from pydantic_graph import BaseNode, End, GraphBuilder, GraphRunContext
 
+from ..brands import policy_for
 from ..pii import has_address_like_pii
-from ..types import Conversation, ReasonCode
+from ..store import event
+from ..types import Conversation, OutcomeAction, ReasonCode
 from .address import split_turn
 from .dialogue import conversational
 from .gemini import Decision, interpret
@@ -87,13 +89,18 @@ class AddressSplitNode(BaseNode[TurnState, TurnDeps, str]):
 class ScrubNode(BaseNode[TurnState, TurnDeps, str]):
     async def run(self, ctx: GraphRunContext[TurnState, TurnDeps]) -> AgentNode | End[str]:
         ctx.state.clean = public_message(ctx.state.text)
-        if (
-            has_address_like_pii(ctx.state.text)
-            or "[addr]" in ctx.state.clean
-            or "[pincode]" in ctx.state.clean
-            or ("[phone]" in ctx.state.clean and not _has_real_words(ctx.state.clean))
-        ):
-            return End(ctx.deps.reset(ctx.state.c, "redirect"))
+        c = ctx.state.c
+        if has_address_like_pii(ctx.state.text) or "[addr]" in ctx.state.clean or "[pincode]" in ctx.state.clean:
+            if not policy_for(c.brand).allows(OutcomeAction.ADDRESS_UPDATE):
+                return End(ctx.deps.reset(c, "redirect"))
+            c.language = detect_language(ctx.state.text, c.language)
+            c.pending = None
+            c.phase = "collecting"
+            c.slots["needs_address"] = True
+            event(c, "Address input redirected to secure form")
+            return End(reply(c, "secure_address"))
+        if "[phone]" in ctx.state.clean and not _has_real_words(ctx.state.clean):
+            return End(ctx.deps.reset(c, "redirect"))
         return AgentNode()
 
 
@@ -123,6 +130,7 @@ class GuardAndRouteNode(BaseNode[TurnState, TurnDeps, str]):
                 c.language = decision.language
             c.pending = None
             c.phase = "collecting"
+            c.slots["needs_address"] = False
             c.takeover = True
             return End(reply(c, "handoff"))
         return End(ctx.deps.respond(c, ctx.state.text, decision))

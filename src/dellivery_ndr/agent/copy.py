@@ -2,17 +2,6 @@
 from ..types import Language
 
 LANGS = (Language.EN, Language.HINGLISH, Language.HI, Language.TA)
-GREETING = ("Hi! ", "Hi! ", "नमस्ते! ", "வணக்கம்! ")
-OPENING_INTRO = (
-    "I'm Dellivery’s virtual assistant. We couldn't deliver your parcel. ",
-    "Main Dellivery ki virtual assistant hoon. Aapka parcel deliver nahi ho paaya. ",
-    "मैं Dellivery की वर्चुअल असिस्टेंट हूँ। आपका पार्सल नहीं पहुँच पाया। ",
-    "நான் Dellivery-யின் டெலிவரி உதவியாளர். உங்கள் டெலிவரி நிறைவடையவில்லை. ",
-)
-WARM = {
-    "opening": ("Hi there! ", "Namaste! ", "नमस्ते! ", "வணக்கம்! "),
-    "reminder": ("Hello again! ", "Phir se namaste! ", "फिर से नमस्ते! ", "மீண்டும் வணக்கம்! "),
-}
 COPY = {
     "CUSTOMER_NOT_REACHABLE": (
         "I can help arrange another delivery. When would be a good time to try again?",
@@ -190,5 +179,11 @@ COPY = {
         "Badlaav confirm nahi ho paya. Dellivery team check karegi.",
         "बदलाव की पुष्टि नहीं हो पाई। Dellivery टीम जाँच करेगी।",
         "மாற்றத்தை உறுதிப்படுத்த முடியவில்லை. Dellivery குழு சரிபார்க்கும்.",
+    ),
+    "secure_address": (
+        "For your privacy, please enter your address in the secure form below. You can also message me here to reschedule, pay online, or return the parcel.",
+        "Aapki privacy ke liye apna pata neeche diye secure form mein bhariye. Reschedule, online payment ya return ke liye aap yahan message bhi kar sakte hain.",
+        "आपकी निजता के लिए कृपया अपना पता नीचे दिए गए सुरक्षित फ़ॉर्म में भरें। समय बदलने, ऑनलाइन भुगतान या वापसी के लिए आप यहाँ संदेश भी भेज सकते हैं।",
+        "உங்கள் தனியுரிமைக்காக முகவரியை கீழே உள்ள பாதுகாப்பான படிவத்தில் உள்ளிடவும். நேரம் மாற்ற, ஆன்லைன் கட்டணம் அல்லது திருப்பி அனுப்ப இங்கே செய்தியும் அனுப்பலாம்.",
     ),
 }

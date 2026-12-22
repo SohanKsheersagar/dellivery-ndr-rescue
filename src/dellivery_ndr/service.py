@@ -5,6 +5,7 @@ import secrets
 from collections import defaultdict
 from datetime import datetime, timezone
 
+from .address_form import TERMINAL, verify_pending_pin
 from .agent.language import detect_language
 from .agent.parcel import build_parcel_snapshot, parcel_stale, sync_parcel
 from .agent.policy import assign_manual, handle_turn, is_stop, opening, reply
@@ -14,14 +15,14 @@ from .timeline import merge_events
 from .tms.endpoints import Tms
 from .tms.errors import TmsError
 from .types import Conversation, NdrEvent, Outcome, OutcomeAction, Shipment
-from .writeback import ExpiredDate, serviceable, write
+from .writeback import ExpiredDate, write
 
-TERMINAL = {"done", "closed", "opted_out"}
 _REFRESH_RE = re.compile(r"\b(?:paid|payment|status|where(?:\s+is|\s*'s)?\s+(?:my\s+)?(?:order|parcel|shipment|delivery))\b|भुगतान|स्थिति|பணம்|நிலை", re.I)
 
 
 def _suppress_opt_out(c: Conversation) -> None:
     c.phase, c.pending, c.takeover = "opted_out", None, False
+    c.slots["needs_address"] = False
     event(c, "TMS opt-out · contact suppressed")
 
 
@@ -89,9 +90,8 @@ class Desk:
             if c.contact in self.store.blocked:
                 return ""
             if is_stop(text):
-                c.phase = "opted_out"
-                c.pending = Outcome(OutcomeAction.OPT_OUT)
-                c.takeover = False
+                c.phase, c.pending, c.takeover = "opted_out", Outcome(OutcomeAction.OPT_OUT), False
+                c.slots["needs_address"] = False
                 event(c, "STOP received · contact suppressed")
                 message(c, "customer", text)
                 self.store.save(c)
@@ -100,8 +100,7 @@ class Desk:
             if c.phase in TERMINAL:
                 return ""
             if c.takeover and c.phase == "confirming":
-                c.pending = None
-                c.phase = "collecting"
+                c.pending, c.phase = None, "collecting"
             if c.takeover or c.phase == "ready":
                 message(c, "customer", text); self.store.save(c); return ""
             await self.refresh_parcel(c, force=bool(_REFRESH_RE.search(text)))
@@ -114,15 +113,10 @@ class Desk:
                 self.store.save(c)
                 answer = await self.commit(c)
             elif c.phase == "confirming" and c.pending and c.pending.address:
-                try:
-                    if not await serviceable(self.tms, c.pending.address.pincode, self.keys[c.tenant]):
-                        answer = self.reject_pin(c)
-                except (TmsError, KeyError, ValueError):
-                    c.takeover, c.phase = True, "collecting"
-                    event(c, "Pincode lookup failed · ops needed")
-                    answer = reply(c, "error")
+                answer = await verify_pending_pin(self, c) or answer
             if c.phase == "closed":
                 c.resolved_at = now()
+                c.slots["needs_address"] = False
             message(c, "agent", answer)
             self.store.save(c)
             return answer
@@ -130,6 +124,7 @@ class Desk:
     def reject_pin(self, c: Conversation) -> str:
         c.pending.address.pincode = ""
         c.phase = "collecting"
+        c.slots["needs_address"] = True
         event(c, "Pincode rejected")
         return reply(c, "invalid_pin")
 
@@ -147,11 +142,13 @@ class Desk:
                 return self.reject_pin(c)
         except ExpiredDate:
             c.pending.date, c.phase, c.takeover = None, "collecting", False
+            c.slots["needs_address"] = False
             event(c, "Delivery date expired · new confirmation required")
             return reply(c, "day")
         except (TmsError, ValueError, KeyError):
             event(c, "TMS write unconfirmed · review required")
             c.takeover = not silent
+            c.slots["needs_address"] = False
             self.store.save(c)
             return "" if silent else reply(c, "error")
         shipment, replay = result
@@ -162,6 +159,7 @@ class Desk:
         c.pending = None
         c.performed = True
         c.phase = "opted_out" if silent else "done"
+        c.slots["needs_address"] = False
         c.resolved_at = c.resolved_at or now()
         c.takeover = False
         event(c, f"TMS {'replayed' if replay else 'saved'} · {action}")
@@ -191,6 +189,7 @@ class Desk:
                     continue
                 if c.reminders:
                     c.takeover = True
+                    c.slots["needs_address"] = False
                     event(c, "No reply · assigned to ops")
                 else:
                     c.reminders = 1

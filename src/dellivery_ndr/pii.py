@@ -79,9 +79,15 @@ SECTOR_BLOCK_RE = re.compile(
     re.IGNORECASE,
 )
 HOUSE_PAIR_RE = re.compile(rf"(?<![₹$\d/.-])\b\d{{1,4}}[A-Za-z-]{{0,4}}\s*,\s*{_LOC_PHRASE}", re.IGNORECASE)
+ADDR_INTRO_RE = re.compile(
+    r"\b(?:my\s+address\s+is\s+|address\s*:\s*|i\s+(?:live|stay|am)\s+at\s+|deliver\s+to\s+|send\s+it\s+to\s+)"
+    rf"(?:\d+[A-Za-z0-9/-]*|[A-Za-z]-?\d+[A-Za-z0-9/-]*)"
+    rf"(?:\s*,\s*|\s+){_ADDR_WORD}(?:\s+{_ADDR_WORD}){{0,3}}(?:\s*,\s*{_LOC_PHRASE})*",
+    re.IGNORECASE,
+)
 
 _ADDR_PATTERNS = (
-    HOUSE_LOCALITY_RE, HOUSE_RE, LANDMARK_PII_RE, STREET_SUFFIX_RE, SECTOR_BLOCK_RE, HOUSE_PAIR_RE,
+    ADDR_INTRO_RE, HOUSE_LOCALITY_RE, HOUSE_RE, LANDMARK_PII_RE, STREET_SUFFIX_RE, SECTOR_BLOCK_RE, HOUSE_PAIR_RE,
 )
 _PRE_ADDR: tuple[tuple[re.Pattern[str], str], ...] = (
     (URL_RE, "[url]"), (EMAIL_RE, "[email]"), (UPI_RE, "[upi]"), (BEARER_RE, "[token]"),
