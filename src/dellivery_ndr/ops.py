@@ -44,7 +44,7 @@ def metrics(chats, cost: float):
                 cost_per_rescue=round(cost * len(reached) / rescued, 2) if rescued and cost else None)
 
 
-def routes(get_desk, password: str, cost: float, usd_inr: float):
+def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False):
     def auth(credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
         valid = password and secrets.compare_digest(credentials.password.encode(), password.encode())
         if credentials.username != "desk" or not valid:
@@ -81,7 +81,7 @@ def routes(get_desk, password: str, cost: float, usd_inr: float):
         desk = get_desk()
         c = find(chat_id)
         return dict(**summary(c), messages=[asdict(m) for m in c.messages],
-                    manual_only=policy_for(c.brand).manual_only,
+                    manual_only=policy_for(c.brand).manual_only, simulate=simulate,
                     timeline=history(desk.store.chats.values(), c),
                     blocked=c.contact in desk.store.blocked)
 

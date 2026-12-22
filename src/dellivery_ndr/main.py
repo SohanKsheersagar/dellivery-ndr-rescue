@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
-from . import ops
+from . import ops, speech
 from .agent.bedrock import LiveBedrock, live_agent
 from .agent.gemini import build_agent
 from .config import Config, config
@@ -120,11 +120,16 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
             raise HTTPException(404)
         return c
 
+    simulate = bool(cfg.eval_hooks and cfg.speech_home)
+    if simulate:
+        app.include_router(speech.routes(lambda: app.state.desk, find, cfg.speech_home))
+
     @app.get("/api/chat/{id}")
     async def history(id: str):
         c = find(id)
         blocked = c.contact in app.state.desk.store.blocked
         return dict(messages=[asdict(m) for m in c.messages], phase=c.phase,
+                    call_available=simulate and speech.eligible(app.state.desk, c),
                     blocked=blocked, voice_reminder=voice_reminder(c, blocked))
 
     @app.post("/api/chat/{id}/messages")
@@ -147,7 +152,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
 
         app.post("/api/eval/conversations/{id}/messages")(send)
 
-    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr))
+    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr, simulate))
     return app
 
 

@@ -40,4 +40,4 @@ src = ["src", "tests"]
 
 
 [tool.setuptools.package-data]
-dellivery_ndr = ["console/*"]
+dellivery_ndr = ["console/*", "speech.cjs"]

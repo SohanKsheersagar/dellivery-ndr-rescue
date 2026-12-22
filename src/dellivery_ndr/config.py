@@ -45,6 +45,7 @@ class AgentConfig:
 class Config:
     port: int = int(os.getenv("PORT", "8080"))
     eval_hooks: bool = field(default_factory=lambda: _bool("EVAL_HOOKS", False))
+    speech_home: str = os.getenv("SPEECH_HOME", "")
     tms: TmsConfig = field(default_factory=TmsConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
     ops_password: str = os.getenv("OPS_PASSWORD", "")
