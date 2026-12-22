@@ -167,6 +167,11 @@ _WARM = {
 }
 
 
+def standard_reminder(language: Language) -> str:
+    """Return the wording used in the bundled voice recordings."""
+    return _COPY["reminder"][_LANGS.index(language)]
+
+
 def reply(c: Conversation, key: str) -> str:
     policy = policy_for(c.brand)
     if c.language not in policy.languages:
