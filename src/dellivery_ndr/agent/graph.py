@@ -19,6 +19,12 @@ from .privacy import public_message
 from .replies import reply
 
 _PIN_ONLY = re.compile(r"\d{6}")
+_PLACEHOLDER_RE = re.compile(r"\[[a-z]+\]")
+
+
+def _has_real_words(clean: str, minimum: int = 3) -> bool:
+    words = [w for w in _PLACEHOLDER_RE.sub(" ", clean).split() if any(ch.isalnum() for ch in w)]
+    return len(words) >= minimum
 
 
 @dataclass
@@ -80,7 +86,7 @@ class AddressSplitNode(BaseNode[TurnState, TurnDeps, str]):
 class ScrubNode(BaseNode[TurnState, TurnDeps, str]):
     async def run(self, ctx: GraphRunContext[TurnState, TurnDeps]) -> AgentNode | End[str]:
         ctx.state.clean = public_message(ctx.state.text)
-        if "[phone]" in ctx.state.clean:
+        if "[phone]" in ctx.state.clean and not _has_real_words(ctx.state.clean):
             return End(ctx.deps.reset(ctx.state.c, "redirect"))
         return AgentNode()
 
@@ -89,7 +95,7 @@ class ScrubNode(BaseNode[TurnState, TurnDeps, str]):
 class AgentNode(BaseNode[TurnState, TurnDeps, str]):
     async def run(self, ctx: GraphRunContext[TurnState, TurnDeps]) -> GuardAndRouteNode:
         c = ctx.state.c
-        ctx.state.decision = await interpret(ctx.deps.agent, c, ctx.state.text, ctx.deps.today(c))
+        ctx.state.decision = await interpret(ctx.deps.agent, c, ctx.state.clean, ctx.deps.today(c))
         return GuardAndRouteNode()
 
 

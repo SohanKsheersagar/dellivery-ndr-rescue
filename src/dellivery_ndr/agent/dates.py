@@ -16,22 +16,23 @@ from zoneinfo import ZoneInfo
 from ..types import Slot
 
 DAY_OFFSETS: list[tuple[str, int]] = [
-    (r"\b(?:in\s+3\s+days?|after\s+3\s+days?|3\s+days?\s+later)\b", 3),
+    (r"\b(?:in\s+3\s+days?|after\s+3\s+days?|3\s+days?\s+(?:later|from\s+now))\b", 3),
     (r"\bteen\s+din\s+baad\b|तीन\s+दिन\s+बाद", 3),
     (r"day\s*after\s*tomorrow", 2),
-    (r"\b(?:in\s+2\s+days?|after\s+2\s+days?|2\s+days?\s+later)\b", 2),
+    (r"\b(?:in\s+2\s+days?|after\s+2\s+days?|2\s+days?\s+(?:later|from\s+now))\b", 2),
     (r"\bdo\s+din\s+baad\b|दो\s+दिन\s+बाद", 2),
     (r"\bparson?\b", 2),
     (r"\bnaanu\b", 2),
     (r"(?<!\w)परसों(?!\w)", 2),
     (r"(?<!\w)மறுநாள்(?!\w)", 2),
-    (r"\b(?:in\s+1\s+day|after\s+1\s+day|1\s+day\s+later|ek\s+din\s+baad)\b", 1),
+    (r"\b(?:in\s+1\s+days?|after\s+1\s+days?|1\s+days?\s+(?:later|from\s+now)|ek\s+din\s+baad)\b", 1),
     (r"\btomorrow\b", 1),
     (r"\bkal\b", 1),
     (r"\b(?:naale|naalai|naalaiku)\b", 1),
     (r"\bnaal\b", 1),
     (r"(?<!\w)कल(?!\w)", 1),
     (r"(?<!\w)(?:நாளை|நாளைக்கு)(?!\w)", 1),
+    (r"\b(?:in\s+0\s+days?|after\s+0\s+days?|0\s+days?\s+(?:later|from\s+now))\b", 0),
     (r"(?<!\w)(?:today|aaj|आज|இன்று)(?!\w)", 0),
 ]
 
@@ -116,9 +117,19 @@ def next_reattempt_date(today: date | None = None) -> date:
     return reattempt_date(1 if base.weekday() == 6 else 0, base)
 
 
+_DAYS_PHRASE_RE = re.compile(
+    r"\b(?:(?:in|after)\s+(\d+)\s+days?|(\d+)\s+days?\s+(?:later|from\s+now))\b"
+)
+_OUT_OF_WINDOW_RE = re.compile(
+    r"\b(?:yesterday|last\s+week|last\s+month|next\s+week|next\s+month|agle\s+hafte|agle\s+mahine)\b|रविवार|ஞாயிறு"
+)
+
+
 def requested_date(text: str, today: date) -> str | None:
     """None means no date was mentioned. An invalid request must clear any prior date."""
-    lowered = text.lower()
+    lowered = positive_timing(text.lower())
+    if any(int(m.group(1) or m.group(2)) >= 4 for m in _DAYS_PHRASE_RE.finditer(lowered)):
+        raise ValueError("Out of window")
     offset = parse_day_offset(lowered)
     absolute = re.search(r"\b\d{4}-\d{2}-\d{2}\b", lowered)
     weekday = re.search(r"\b(next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", lowered)
@@ -135,8 +146,8 @@ def requested_date(text: str, today: date) -> str | None:
         offset = (names.index(weekday.group(2)) - today.weekday()) % 7
         if weekday.group(1) and offset == 0:
             offset = 7
-    elif re.search(r"\b(?:next week|next month)\b|रविवार|ஞாயிறு", lowered):
-        raise ValueError("Outside the delivery window")
+    elif _OUT_OF_WINDOW_RE.search(lowered):
+        raise ValueError("Out of window")
     if offset is None:
         return None
     return reattempt_date(offset, today).isoformat()
@@ -147,8 +158,11 @@ _EXCLUDED = re.compile(
     r"(?<!\w)(?:subah|dopahar|shaam|sham|kal|parson?|aaj|सुबह|दोपहर|शाम|कल|परसों|आज|"
     r"காலை|மதியம்|மாலை|நாளை|இன்று)\s+(?:nahin?|नहीं|नही|வேண்டாம்|இல்லை)(?!\w)|"
     r"\b(?:not|except)\s+(?:on\s+|in\s+)?(?:the\s+)?"
-    r"(?:(?:day after tomorrow|tomorrow|today|(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
-    r"\d{4}-\d{2}-\d{2})(?:\s+(?:morning|afternoon|evening))?|morning|afternoon|evening)\b"
+    r"(?:(?:day after tomorrow|tomorrow|today|yesterday|last\s+week|last\s+month|"
+    r"next\s+week|next\s+month|agle\s+hafte|agle\s+mahine|"
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
+    r"\d{4}-\d{2}-\d{2})(?:\s+(?:morning|afternoon|evening))?|morning|afternoon|evening)\b",
+    re.I,
 )
 
 

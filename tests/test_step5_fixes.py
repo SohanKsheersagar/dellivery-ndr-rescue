@@ -1,4 +1,4 @@
-"""Unit tests for v4 prompt rules, multi-tool dispatch, schema trimming, and repeat checks."""
+"""Unit tests for v5 prompt rules, multi-tool dispatch, schema trimming, and repeat checks."""
 from __future__ import annotations
 
 import json
@@ -41,8 +41,10 @@ async def test_interpret_normalizes_subject_intents(subject, expected_intent):
     assert any(expected_intent in e["event"] for e in c.timeline)
 
 
-def test_prompt_v4_and_live_rules():
-    assert PROMPT_VERSION == "v4"
+def test_prompt_v5_and_live_rules():
+    assert PROMPT_VERSION == "v5"
+    assert "if phase is confirming and the latest message is off-topic" in LIVE
+    assert "parcel.cod_amount" in LIVE
     assert "day_offset" in LIVE and "null" in LIVE and "6 pm" in LIVE
     assert "already paid" in LIVE and "payment_status" in LIVE and "switch_to_prepaid" in LIVE
     assert "not available" in LIVE

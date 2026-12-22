@@ -40,13 +40,16 @@ async def test_semantic_turn_and_local_confirmation(monkeypatch):
 
 async def test_private_details_never_reach_provider():
     agent = model()
-    for text in ("STOP", "Call me at +91 90000 11111", "Flat 7, Elm St, near Library, 411001"):
+    for text in ("STOP", "Call +91 90000 11111", "Flat 7, Elm St, near Library, 411001"):
         await handle_turn(agent, Conversation("id", "awb"), text)
     agent.run.assert_not_awaited()
     c = Conversation("id", "awb", slots={"city": "Sometown"})
     await handle_turn(agent, c, "My email is zed@example.com and I prefer prepaid")
     prompt = agent.run.await_args.args[0].casefold()
     assert "zed@example.com" not in prompt and "[email]" in prompt and "sometown" not in prompt
+    await handle_turn(agent, Conversation("id", "awb"), "Call me at +91 90000 11111 for prepaid")
+    phone_prompt = agent.run.await_args.args[0].casefold()
+    assert "90000" not in phone_prompt and "11111" not in phone_prompt and "[phone]" in phone_prompt
 
 
 @pytest.mark.parametrize("offset", [-1, 4, 6, 99999999999])
