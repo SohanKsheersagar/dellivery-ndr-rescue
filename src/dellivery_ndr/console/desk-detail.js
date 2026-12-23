@@ -111,7 +111,7 @@ export function showDetail(chat, busy) {
   const frame = byId("customer-frame");
   if (frame && frame.dataset.chatId !== chat.id) {
     const target = "/chat#" + encodeURIComponent(chat.id);
-    const hadPrevious = Boolean(frame.dataset.chatId);
+    const hadPrevious = Boolean(frame.getAttribute("src"));
     frame.dataset.chatId = chat.id;
     if (hadPrevious) {
       frame.src = "about:blank";
@@ -136,6 +136,8 @@ export function showDetail(chat, busy) {
   byId("approved").hidden = closed || pending || !chat.takeover;
   ensureReplyForm(chat).hidden = closed || pending || !chat.takeover;
   byId("retry").hidden = closed || chat.manual_only || !pending || !chat.takeover;
+  const reset = byId("reset");
+  if (reset) reset.hidden = !Boolean(chat.reset_available);
   for (const control of (byId("ops-pane") || byId("selected")).querySelectorAll("button, select, input")) control.disabled = busy;
 
   showMessages(byId("messages"), chat.messages);

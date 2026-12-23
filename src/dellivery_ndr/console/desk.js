@@ -131,7 +131,7 @@ async function refresh() {
   }
 }
 
-async function command(action) {
+async function runAction(path, body, onSuccess) {
   if (!selected || !detail || actionPending) return;
   const id = selected;
   actionPending = true;
@@ -139,7 +139,8 @@ async function command(action) {
   byId("action-error").hidden = true;
   showDetail(detail, true);
   try {
-    await api("/api/conversations/" + encodeURIComponent(id) + "/takeover", { action });
+    await api("/api/conversations/" + encodeURIComponent(id) + path, body);
+    onSuccess?.();
   } catch (error) {
     byId("action-error").textContent = error.status ? error.message : "Connection interrupted. Check the conversation before trying again.";
     byId("action-error").hidden = false;
@@ -176,11 +177,15 @@ byId("refresh").addEventListener("click", () => {
   authPaused = false;
   refresh();
 });
-byId("toggle-owner").addEventListener("click", (event) => command(event.target.value));
-byId("retry").addEventListener("click", () => command("retry"));
+byId("toggle-owner").addEventListener("click", (event) => runAction("/takeover", { action: event.target.value }));
+byId("retry").addEventListener("click", () => runAction("/takeover", { action: "retry" }));
+byId("reset")?.addEventListener("click", () => runAction("/reset", {}, () => {
+  const frame = byId("customer-frame");
+  if (frame) frame.dataset.chatId = "";
+}));
 byId("approved").addEventListener("submit", (event) => {
   event.preventDefault();
-  command(byId("reply").value);
+  runAction("/takeover", { action: byId("reply").value });
 });
 for (const field of ["search", "status", "language"]) {
   byId(field).addEventListener("input", () => {

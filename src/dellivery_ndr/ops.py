@@ -63,7 +63,7 @@ def metrics(chats, cost: float):
                 cost_per_rescue=round(cost * len(reached) / rescued, 2) if rescued and cost else None)
 
 
-def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False):
+def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False, eval_hooks=False):
     def auth(credentials: HTTPBasicCredentials = Depends(HTTPBasic())):
         valid = password and secrets.compare_digest(credentials.password.encode(), password.encode())
         if credentials.username != "desk" or not valid:
@@ -102,8 +102,36 @@ def routes(get_desk, password: str, cost: float, usd_inr: float, simulate=False)
         c = find(chat_id)
         return {**summary(c), "parcel": safe_parcel(c), "messages": [asdict(m) for m in c.messages],
                 "manual_only": policy_for(c.brand).manual_only, "simulate": simulate,
+                "reset_available": bool(eval_hooks),
                 "timeline": history(desk.store.chats.values(), c),
                 "blocked": c.contact in desk.store.blocked}
+
+    @router.post("/conversations/{chat_id}/reset")
+    async def reset_chat(chat_id: str):
+        if not eval_hooks:
+            raise HTTPException(403, "Reset is enabled only in sandbox mode")
+        desk = get_desk()
+        c = find(chat_id)
+        async with desk.locks[c.contact]:
+            desk.store.blocked.discard(c.contact)
+            c.phase = "collecting"
+            c.takeover = False
+            c.pending = None
+            c.outcome = None
+            c.performed = False
+            c.reminders = 0
+            c.resolved_at = None
+            c.slots = {
+                **{k: c.slots[k] for k in ("city", "parcel", "parcel_synced_at") if k in c.slots},
+                "needs_address": False,
+            }
+            c.messages = []
+            c.timeline = []
+            event(c, f"NDR received · {c.reason}")
+            event(c, "Conversation reset (sandbox)")
+            message(c, "agent", opening(c))
+            desk.store.save(c)
+            return summary(c)
 
     @router.post("/conversations/{chat_id}/takeover")
     async def control(chat_id: str, command: Command = Command()):

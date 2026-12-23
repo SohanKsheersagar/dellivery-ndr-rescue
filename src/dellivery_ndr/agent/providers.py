@@ -26,7 +26,7 @@ class LiveGemini:
     provider_label = "Gemini"
 
     def __init__(self, cfg: AgentConfig, db, agent=None):
-        from .gemini import Decision
+        from .gemini import Decision, LiveDecision
 
         self.model = cfg.gemini_model
         self.limit = cfg.llm_call_limit
@@ -34,6 +34,7 @@ class LiveGemini:
         self.http_client = None
         self.ledger = CallLedger(db, "gemini_calls", self.limit)
         self._decision = Decision
+        self._live_decision = LiveDecision
         if agent is None:
             self.http_client = httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=5.0))
             provider = GoogleProvider(
@@ -44,7 +45,7 @@ class LiveGemini:
             google_model = GoogleModel(cfg.gemini_model, provider=provider)
             agent = Agent(
                 google_model,
-                output_type=NativeOutput(Decision),
+                output_type=NativeOutput(LiveDecision),
                 instructions=LIVE,
                 retries=1,
                 name="ndr",
@@ -89,6 +90,9 @@ class LiveGemini:
                     continue
                 self.ledger.fail(rowid, latency_ms=int((time.monotonic() - started) * 1000), model=self.model)
                 raise
+        output = result.output
+        if isinstance(output, self._live_decision):
+            output = self._decision.model_validate(output.model_dump())
         latency_ms = int((time.monotonic() - started) * 1000)
         usage_obj = getattr(result, "usage", None)
         if callable(usage_obj) and not hasattr(usage_obj, "input_tokens"):
@@ -97,13 +101,17 @@ class LiveGemini:
         out_tok = getattr(usage_obj, "output_tokens", None) if usage_obj is not None else None
         self.ledger.finish(
             rowid,
-            decision_json=result.output.model_dump_json(),
+            decision_json=output.model_dump_json(),
             input_tokens=in_tok if isinstance(in_tok, int) else None,
             output_tokens=out_tok if isinstance(out_tok, int) else None,
             latency_ms=latency_ms,
             model=self.model,
         )
-        return SimpleNamespace(output=result.output)
+        return SimpleNamespace(output=output)
+
+
+def _label(agent, default: str = "Gemini") -> str:
+    return getattr(agent, "provider_label", None) or getattr(type(agent), "provider_label", default)
 
 
 class FallbackAgent:
@@ -111,7 +119,8 @@ class FallbackAgent:
         self.primary = primary
         self.secondary = secondary
         self.dialogue = getattr(primary, "dialogue", getattr(type(primary), "dialogue", False))
-        self.provider_label = getattr(primary, "provider_label", None) or getattr(type(primary), "provider_label", "Gemini")
+        self.provider_label = _label(primary)
+        self.last_provider: str | None = None
         self.fallbacks = 0
 
     def usage(self):
@@ -130,13 +139,23 @@ class FallbackAgent:
                 await target.aclose()
 
     async def run(self, prompt, timeout):
+        self.last_provider = None
         try:
-            return await self.primary.run(prompt, timeout=timeout)
+            res = await self.primary.run(prompt, timeout=timeout)
+            self.last_provider = _label(self.primary, self.provider_label)
+            return res
         except (AgentRunError, TimeoutError, httpx.HTTPError, APIError):
             if self.secondary is None:
+                self.last_provider = _label(self.primary, self.provider_label)
                 raise
             self.fallbacks += 1
-            return await self.secondary.run(prompt, timeout=timeout)
+            try:
+                res = await self.secondary.run(prompt, timeout=timeout)
+                self.last_provider = _label(self.secondary)
+                return res
+            except Exception:
+                self.last_provider = _label(self.secondary)
+                raise
 
 
 def select_agent(cfg: AgentConfig, db):

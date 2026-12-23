@@ -106,6 +106,12 @@ byId("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   send(input.value.trim());
 });
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    send(input.value.trim());
+  }
+});
 byId("stop").addEventListener("click", () => send("STOP"));
 if (url) {
   refresh();

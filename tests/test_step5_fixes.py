@@ -41,8 +41,8 @@ async def test_interpret_normalizes_subject_intents(subject, expected_intent):
     assert any(expected_intent in e["event"] for e in c.timeline)
 
 
-def test_prompt_v5_and_live_rules():
-    assert PROMPT_VERSION == "v5"
+def test_prompt_v6_and_live_rules():
+    assert PROMPT_VERSION == "v6"
     assert "if phase is confirming and the latest message is off-topic" in LIVE
     assert "parcel.cod_amount" in LIVE
     assert "day_offset" in LIVE and "null" in LIVE and "6 pm" in LIVE

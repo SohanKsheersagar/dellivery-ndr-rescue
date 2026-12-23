@@ -179,7 +179,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
 
         app.post("/api/eval/conversations/{id}/messages")(send)
 
-    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr, simulate))
+    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr, simulate, eval_hooks=cfg.eval_hooks))
     return app
 
 

@@ -18,6 +18,12 @@ _WRITE_CLAIMS = re.compile(
     r"पुष्टि हो|உறுதி செய்யப்பட்டது",
     re.I,
 )
+_NEGATED_WRITE = re.compile(
+    r"\b(?:not|wasn't|isn't|aren't|weren't|haven't|hasn't|couldn't|cannot|can't|never|didn't)\s+"
+    r"(?:yet\s+|been\s+|be\s+)?"
+    r"(?:confirmed|booked|scheduled|cancelled|canceled|processed|approved|completed)\b",
+    re.I,
+)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _PHONE_LIKE = re.compile(r"(?:\+?91[\s-]?)?[6-9](?:[\s-]?\d){9}\b|\d(?:[\s-]?\d){6,}")
 _CURRENCY_NUM = re.compile(r"(?:₹|\brs\.?|\binr)\s*(\d+(?:\.\d+)?)", re.I)
@@ -85,7 +91,7 @@ def is_safe_answer(
     """Block unsafe promises, PII/URLs, fake write confirmations, and ungrounded numbers."""
     if _UNSAFE_TEXT.search(text) or _PHONE_LIKE.search(_ISO_DATE.sub("", text)):
         return False
-    if not performed and _WRITE_CLAIMS.search(text):
+    if not performed and _WRITE_CLAIMS.search(_NEGATED_WRITE.sub("", text)):
         return False
     if len(awb) > 4 and awb.casefold() in text.casefold():
         return False
