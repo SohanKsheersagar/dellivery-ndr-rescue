@@ -10,10 +10,11 @@ const notice = byId("notice");
 const history = byId("history");
 const voice = voiceReminder(input);
 const call = url && new URLSearchParams(location.search).get("call") === "1"
-  ? simulation(url, input) : null;
+  ? simulation(url, input, send) : null;
 let chat = null;
 let busy = false;
 let refreshing = false;
+let refreshSeq = 0;
 let missing = !url;
 let version = 0;
 const card = url ? addressCard(url, {
@@ -41,6 +42,7 @@ function paint() {
   byId("stop").disabled = busy;
   card?.sync(missing ? null : chat, busy);
   if (!chat) return;
+  if (chat.takeover || terminal(chat.phase) || chat.blocked) call?.end();
   const atBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 40;
   showMessages(byId("transcript"), chat.messages, true);
   if (atBottom) history.scrollTop = history.scrollHeight;
@@ -49,17 +51,18 @@ function paint() {
   else if (closed) notice.textContent = "This conversation has ended.";
 }
 
-async function refresh() {
-  if (refreshing || missing) return;
+async function refresh(force = false) {
+  if ((refreshing && !force) || missing) return;
   refreshing = true;
+  const seq = ++refreshSeq;
   const startVersion = version;
   try {
     const result = await api(url);
     if (version !== startVersion) return;
     chat = result;
     paint();
-    const unavailable = document.hidden || chat.blocked || terminal(chat.phase);
-    if (call) call.sync(chat);
+    const unavailable = document.hidden || chat.blocked || chat.takeover || terminal(chat.phase);
+    if (call) (unavailable || !chat.call_available ? call.end : () => call.sync(chat))();
     else voice.sync(unavailable ? null : chat.voice_reminder);
   } catch (error) {
     if (version !== startVersion) return;
@@ -75,21 +78,23 @@ async function refresh() {
       notice.textContent = "Connection interrupted. Reconnecting…";
     }
   } finally {
-    refreshing = false;
+    if (seq === refreshSeq) refreshing = false;
   }
 }
 
-async function send(text) {
-  if (!text || !chat || busy || missing) return;
+async function send(text, fromVoice = false) {
+  if (!text || !chat || busy || missing) return false;
   busy = true;
   call?.sending();
   version++;
   voice.sync(null);
   paint();
   byId("send-error").hidden = true;
+  let ok = false;
   try {
     await api(url + "/messages", { text });
-    input.value = "";
+    ok = true;
+    if (!fromVoice) input.value = "";
   } catch (error) {
     byId("send-error").textContent = error.status ? error.message : "Connection interrupted. Check your chat before sending again.";
     byId("send-error").hidden = false;
@@ -97,9 +102,10 @@ async function send(text) {
     version++;
     busy = false;
     paint();
-    await refresh();
-    if (!byId("composer").hidden) input.focus({ preventScroll: true });
+    await refresh(true);
+    if (!fromVoice && !byId("composer").hidden) input.focus({ preventScroll: true });
   }
+  return ok;
 }
 
 byId("composer").addEventListener("submit", (event) => {
