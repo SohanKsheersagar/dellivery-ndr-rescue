@@ -1,0 +1,101 @@
+Description: Time-limited Mumbai neural speech for a single reviewer host
+Parameters:
+  HostIP:
+    Type: String
+    AllowedPattern: '[0-9.]+'
+Resources:
+  VoiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: apigateway.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: OnlyPolly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: polly:SynthesizeSpeech
+                Resource: '*'
+                Condition:
+                  DateLessThan: {'aws:CurrentTime': '2027-01-31T18:30:00Z'}
+                  StringEquals: {'aws:RequestedRegion': ap-south-1}
+  Api:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: accio-review-speech
+      EndpointConfiguration: {Types: [REGIONAL]}
+      BinaryMediaTypes: [audio/pcm]
+      Policy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: execute-api:Invoke
+            Resource: execute-api:/review/POST/
+            Condition:
+              IpAddress:
+                aws:SourceIp: !Sub '${HostIP}/32'
+              DateLessThan: {'aws:CurrentTime': '2027-01-31T18:30:00Z'}
+  Speak:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !GetAtt Api.RootResourceId
+      HttpMethod: POST
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration:
+        Type: AWS
+        IntegrationHttpMethod: POST
+        Credentials: !GetAtt VoiceRole.Arn
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:polly:path/v1/speech'
+        PassthroughBehavior: NEVER
+        RequestTemplates:
+          application/json: |
+            {"Engine":"neural","LanguageCode":"hi-IN","VoiceId":"Kajal","OutputFormat":"pcm","SampleRate":"16000","Text":$input.json('$.text')}
+        IntegrationResponses:
+          - StatusCode: '200'
+            SelectionPattern: '2\d{2}'
+            ResponseParameters:
+              method.response.header.Content-Type: "'audio/pcm'"
+          - StatusCode: '502'
+      MethodResponses:
+        - StatusCode: '200'
+          ResponseParameters:
+            method.response.header.Content-Type: true
+        - StatusCode: '502'
+  Deployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: Speak
+    Properties:
+      RestApiId: !Ref Api
+      StageName: review
+  Key:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Enabled: true
+  Plan:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn: Deployment
+    Properties:
+      ApiStages:
+        - ApiId: !Ref Api
+          Stage: review
+      Throttle: {BurstLimit: 3, RateLimit: 1}
+      Quota: {Limit: 200, Period: MONTH}
+  Link:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref Key
+      KeyType: API_KEY
+      UsagePlanId: !Ref Plan
+Outputs:
+  Gateway:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/review/'
+  KeyId:
+    Value: !Ref Key

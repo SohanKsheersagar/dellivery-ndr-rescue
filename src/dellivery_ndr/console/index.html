@@ -42,9 +42,10 @@
             <option value="hinglish">Hinglish</option><option value="ta">Tamil</option>
           </select>
         </div>
+        <p class="queue-hint">Click any shipment row to inspect, reply, or preview the customer view.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th scope="col">Shipment</th><th scope="col">Failure reason</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead>
+            <thead><tr><th scope="col">Shipment</th><th scope="col">Failure reason</th><th scope="col">Status</th><th scope="col">Updated</th><th scope="col" class="col-go"><span class="sr-only">Open</span></th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
@@ -58,28 +59,43 @@
         <div id="selected" hidden>
           <header class="panel-heading detail-heading">
             <div><p class="eyebrow" id="detail-brand"></p><h2 id="detail-awb" tabindex="-1"></h2><p class="subtle" id="detail-meta"></p></div>
-            <a id="customer-link" target="_blank" rel="noopener noreferrer">Customer chat ↗</a>
-          </header>
-          <div class="control">
-            <div class="control-head"><strong id="owner"></strong><span id="detail-status" class="pill"></span></div>
-            <div class="control-actions">
-              <button type="button" id="toggle-owner" class="primary"></button>
-              <button type="button" id="retry" class="primary">Retry TMS write</button>
-              <form id="approved">
-                <select id="reply" aria-label="Approved reply"><option value="clarify">Ask to clarify</option><option value="opening">Repeat opening</option><option value="handoff">Acknowledge handoff</option></select>
-                <button type="submit">Send</button>
-              </form>
+            <div class="detail-links">
+              <button type="button" id="copy-link" class="ghost-btn">Copy link</button>
+              <a id="customer-link" class="ghost-link" target="_blank" rel="noopener noreferrer">Pop out ↗</a>
             </div>
-            <p id="action-error" role="status" class="error" hidden></p>
+          </header>
+          <div class="detail-tabs" role="tablist" aria-label="Conversation view">
+            <button type="button" id="tab-ops" role="tab" aria-selected="true" aria-controls="ops-pane">Ops view</button>
+            <button type="button" id="tab-customer" role="tab" aria-selected="false" aria-controls="customer-pane">Customer view</button>
           </div>
-          <section class="transcript-section" aria-labelledby="transcript-title">
-            <h3 id="transcript-title">Conversation</h3>
-            <div id="messages" class="messages" role="log" aria-label="Conversation messages" tabindex="0"></div>
-          </section>
-          <details class="timeline" open>
-            <summary>Shipment timeline</summary>
-            <ol id="events"></ol>
-          </details>
+          <div id="ops-pane" role="tabpanel" aria-labelledby="tab-ops">
+            <dl id="parcel-card" class="parcel-card" aria-label="Product and shipment"></dl>
+            <div class="control">
+              <div class="control-head"><strong id="owner"></strong><span id="detail-status" class="pill"></span></div>
+              <div class="control-actions">
+                <button type="button" id="toggle-owner" class="primary"></button>
+                <a id="simulate" target="_blank" rel="noopener noreferrer" hidden>Simulate voice call ↗</a>
+                <button type="button" id="retry" class="primary">Retry TMS write</button>
+                <button type="button" id="reset" hidden>Reset</button>
+                <form id="approved">
+                  <select id="reply" aria-label="Approved reply"><option value="clarify">Ask to clarify</option><option value="opening">Repeat opening</option><option value="handoff">Acknowledge handoff</option></select>
+                  <button type="submit">Send</button>
+                </form>
+              </div>
+              <p id="action-error" role="status" class="error" hidden></p>
+            </div>
+            <section class="transcript-section" aria-labelledby="transcript-title">
+              <h3 id="transcript-title">Conversation</h3>
+              <div id="messages" class="messages" role="log" aria-label="Conversation messages" tabindex="0"></div>
+            </section>
+            <details class="timeline" open>
+              <summary>Shipment timeline</summary>
+              <ol id="events"></ol>
+            </details>
+          </div>
+          <div id="customer-pane" role="tabpanel" aria-labelledby="tab-customer" hidden>
+            <iframe id="customer-frame" title="Customer chat view" class="customer-frame"></iframe>
+          </div>
         </div>
       </section>
     </div>

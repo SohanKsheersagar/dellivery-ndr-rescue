@@ -5,10 +5,12 @@ from zoneinfo import ZoneInfo
 
 from ..brands import policy_for
 from ..store import event
-from ..types import Address, Conversation, Outcome, OutcomeAction as Action, ReasonCode
-from .address import find_pincode, parse_address
+from ..types import Conversation, Outcome, OutcomeAction as Action, ReasonCode
+from .address import find_pincode
+from .collect import collect_address, collect_date
 from .dates import parse_slot, positive_timing, reattempt_date, requested_date
-from .gemini import Decision, interpret
+from .gemini import Decision
+from .graph import run_turn
 from .intent import intent_for, is_stop, safety_intent
 from .language import detect_language
 from .replies import reply
@@ -33,53 +35,28 @@ def assign_manual(c: Conversation) -> bool:
     return True
 
 
+def needs_address_form(c: Conversation, blocked: bool = False) -> bool:
+    return bool(
+        not blocked and not c.takeover and c.phase == "collecting"
+        and c.slots.get("needs_address") and policy_for(c.brand).allows(Action.ADDRESS_UPDATE)
+    )
+
+
 def opening(c: Conversation) -> str:
     c.phase = "collecting"
     assign_manual(c)
+    c.slots["needs_address"] = (
+        c.reason == ReasonCode.ADDRESS_ISSUE
+        and not c.takeover
+        and policy_for(c.brand).allows(Action.ADDRESS_UPDATE)
+    )
     return reply(c, c.reason)
-
-
-def _collect_address(c: Conversation, text: str) -> str:
-    address = c.pending.address
-    if not address:
-        address = c.pending.address = Address("", city=c.slots.get("city", ""))
-    parts = parse_address(text)
-    if parts.pincode:
-        address.pincode = parts.pincode
-    if parts.landmark:
-        address.landmark = parts.landmark
-    if re.search(r"\d", parts.line1) and not re.fullmatch(r"\d{4,}", parts.line1):
-        address.line1 = parts.line1
-    elif address.line1 and not address.landmark and parts.line1 and not parts.pincode:
-        address.landmark = parts.line1
-    if not address.line1:
-        return reply(c, "street")
-    if not address.landmark:
-        return reply(c, "landmark")
-    if not address.pincode:
-        return reply(c, "invalid_pin")
-    c.phase = "confirming"
-    summary = ", ".join(filter(None, (address.line1, address.landmark, address.city, address.pincode)))
-    return reply(c, "confirm_address_update").format(address=summary)
-
-
-def _collect_date(c: Conversation, day: str | None, slot) -> str:
-    outcome = c.pending
-    if day is not None:
-        outcome.date = day or None
-    if slot:
-        outcome.slot = slot
-    if not outcome.date:
-        return reply(c, "day")
-    if not outcome.slot:
-        return reply(c, "slot")
-    c.phase = "confirming"
-    return reply(c, "confirm_reattempt").format(date=outcome.date, slot=reply(c, outcome.slot))
 
 
 def _reset(c: Conversation, intent: str) -> str:
     c.pending = None
     c.slots["intent"] = intent
+    c.slots["needs_address"] = False
     c.phase = "closed" if intent == "close_politely" else "collecting"
     return reply(c, "clarify" if intent == "redirect" else intent)
 
@@ -101,42 +78,14 @@ def _normalize(text: str) -> str:
 
 
 async def handle_turn(agent, c: Conversation, text: str) -> str:
-    normalized = _normalize(text)
-    if not agent or is_stop(text) or _YES.fullmatch(normalized) or _NO.fullmatch(normalized):
-        return respond(c, text)
-
-    if guard := safety_intent(normalized):
-        c.language = detect_language(text, c.language)
-        return _reset(c, guard)
-
-    # Address content stays local, including bare landmark follow-ups.
-    address_pending = c.pending and c.pending.address and c.phase == "collecting"
-    parts = parse_address(text)
-    digits = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "", text)
-    if address_pending or parts.pincode or parts.landmark or (
-        re.search(r"\d", digits) and (c.reason == ReasonCode.ADDRESS_ISSUE or "," in text)
-    ):
-        local = Decision(language=detect_language(text, c.language), intent="address_update",
-                         day_offset=None, slot=None)
-        return respond(c, text, local)
-    if re.search(r"\d", digits):
-        return _reset(c, "redirect")
-
-    decision = await interpret(agent, c, text, _today(c))
-    if decision is None or decision.intent == "handoff":
-        if decision:
-            c.language = decision.language
-        c.pending = None
-        c.phase = "collecting"
-        c.takeover = True
-        return reply(c, "handoff")
-    return respond(c, text, decision)
+    return await run_turn(agent, c, text)
 
 
 def respond(c: Conversation, text: str, decision: Decision | None = None) -> str:
     if is_stop(text):
         c.pending = Outcome(Action.OPT_OUT)
         c.slots["intent"] = Action.OPT_OUT
+        c.slots["needs_address"] = False
         c.phase = "ready"
         return ""
     normalized = _normalize(text)
@@ -145,13 +94,20 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
             return _restricted(c, c.pending.action)
         if c.phase == "confirming" and c.pending:
             c.phase = "ready"
+            c.slots["needs_address"] = False
             return ""
         if c.pending and c.pending.address:
-            return _collect_address(c, "")
+            return collect_address(c, "")
         if c.pending and c.pending.action == Action.REATTEMPT:
-            return _collect_date(c, None, None)
+            return collect_date(c, None, None)
         return _reset(c, "redirect")
     if _NO.fullmatch(normalized):
+        if c.phase == "confirming" and c.pending:
+            c.pending = None
+            c.slots["intent"] = "redirect"
+            c.slots["needs_address"] = False
+            c.phase = "collecting"
+            return reply(c, "change_what")
         return _reset(c, "redirect")
 
     c.language = decision.language if decision else detect_language(text, c.language)
@@ -193,8 +149,9 @@ def respond(c: Conversation, text: str, decision: Decision | None = None) -> str
     if not c.pending or c.pending.action != intent:
         c.pending = Outcome(Action(intent))
     if intent == Action.ADDRESS_UPDATE:
-        return _collect_address(c, text)
+        return collect_address(c, text)
+    c.slots["needs_address"] = False
     if intent == Action.REATTEMPT:
-        return _collect_date(c, day, slot)
+        return collect_date(c, day, slot)
     c.phase = "confirming"
     return reply(c, f"confirm_{intent}")

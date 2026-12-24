@@ -13,9 +13,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated
 
-from . import ops
-from .agent.bedrock import LiveBedrock, live_agent
-from .agent.gemini import build_agent
+from . import ops, speech
+from .address_form import FormError, submit_address
+from .agent.gemini import provider_name, select_agent
+from .agent.policy import needs_address_form
 from .config import Config, config
 from .service import Desk
 from .store import Store, tenant
@@ -35,6 +36,13 @@ class Start(BaseModel):
 
 class Turn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class AddressFormBody(BaseModel):
+    line1: str = Field(default="", max_length=300)
+    landmark: str = Field(default="", max_length=300)
+    city: str = Field(default="", max_length=200)
+    pincode: str = Field(default="", max_length=32)
 
 
 async def ingest_new(desk: Desk, key: str):
@@ -69,12 +77,12 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     @asynccontextmanager
     async def lifespan(app):
         store = Store(cfg.database)
-        agent = live_agent(cfg.agent, store.db) if cfg.agent.bedrock_token else build_agent(cfg.agent)
+        agent = select_agent(cfg.agent, store.db)
         desk = Desk(store, tms or Tms(TmsClient(cfg.tms)),
                     cfg.tms.default_key, agent=agent)
         app.state.desk = desk
         jobs = [asyncio.create_task(timers(desk, cfg.agent.reminder_delay_s))]
-        if cfg.tms.default_key:
+        if cfg.tms.default_key and cfg.tms.poll_enabled:
             jobs.append(asyncio.create_task(poll(desk, cfg.tms.default_key)))
         try:
             yield
@@ -83,7 +91,9 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
                 job.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
             await desk.tms.client.aclose()
-            if isinstance(agent, LiveBedrock):
+            if hasattr(agent, "aclose"):
+                await agent.aclose()
+            elif hasattr(agent, "client"):
                 await agent.client.aclose()
             desk.store.db.close()
 
@@ -106,6 +116,11 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
     async def unavailable(request, exc):
         return JSONResponse({"detail": "TMS request failed"}, status_code=502)
 
+    @app.get("/healthz")
+    async def healthz():
+        agent = app.state.desk.agent
+        return {"ok": True, "provider": provider_name(agent) if agent else "Offline"}
+
     @app.get("/")
     async def home():
         return FileResponse(STATIC / "index.html")
@@ -120,17 +135,34 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
             raise HTTPException(404)
         return c
 
+    simulate = bool(cfg.eval_hooks and cfg.speech_home)
+    if simulate:
+        app.include_router(speech.routes(lambda: app.state.desk, find, cfg.speech_home))
+
     @app.get("/api/chat/{id}")
     async def history(id: str):
         c = find(id)
         blocked = c.contact in app.state.desk.store.blocked
-        return dict(messages=[asdict(m) for m in c.messages], phase=c.phase,
-                    blocked=blocked, voice_reminder=voice_reminder(c, blocked))
+        return dict(
+            messages=[asdict(m) for m in c.messages], phase=c.phase, takeover=c.takeover,
+            needs_address=needs_address_form(c, blocked), city_hint=str(c.slots.get("city") or ""),
+            call_available=simulate and speech.eligible(app.state.desk, c),
+            blocked=blocked, voice_reminder=voice_reminder(c, blocked),
+        )
 
     @app.post("/api/chat/{id}/messages")
     async def send(id: str, turn: Turn):
         answer = await app.state.desk.receive(find(id), turn.text)
         return {"messages": [{"text": answer}] if answer else []}
+
+    @app.post("/api/chat/{id}/address")
+    async def submit_address_form(id: str, body: AddressFormBody):
+        c = find(id)
+        try:
+            answer = await submit_address(app.state.desk, c, body.line1, body.landmark, body.city, body.pincode)
+        except FormError as exc:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        return {"messages": [{"text": answer}], "needs_address": False, "phase": c.phase}
 
     if cfg.eval_hooks:
         @app.post("/api/eval/conversations")
@@ -147,7 +179,7 @@ def create_app(cfg: Config = config, tms: Tms | None = None):
 
         app.post("/api/eval/conversations/{id}/messages")(send)
 
-    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr))
+    app.include_router(ops.routes(lambda: app.state.desk, cfg.ops_password, cfg.contact_cost, cfg.usd_inr, simulate, eval_hooks=cfg.eval_hooks))
     return app
 
 
