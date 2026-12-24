@@ -77,8 +77,8 @@ async def test_fallback_agent_logs_actual_provider_when_primary_fails():
     assert not any("Bedrock · chat" in e["event"] for e in c.timeline)
 
 
-def test_prompt_v6_distinguishes_greetings_from_out_of_scope():
-    assert PROMPT_VERSION == "v6"
+def test_prompt_v7_distinguishes_greetings_from_out_of_scope():
+    assert PROMPT_VERSION == "v7"
     assert "Greetings / small talk" in LIVE
     assert "How are you?" in LIVE
     assert 'subject="other"' in LIVE
