@@ -7,6 +7,26 @@ for pilot scope, targets and rollout risks. Start with the [verified walkthrough
 
 ![Rescue desk with confirmed sandbox write](docs/browser/results.png)
 
+## Reviewer access
+
+Open the [hosted reviewer desk](https://43.205.203.248/) and sign in as
+`desk` using the demo password in the private submission. Open a synthetic
+conversation from the desk or follow the sandbox setup below to create one.
+Keep the reviewer password, model credentials, and TMS keys private.
+
+## Feature status
+
+| Feature | Pilot status |
+| --- | --- |
+| Customer web chat | English, Hinglish, Hindi, and Tamil. Includes a structured address form and opt-out. |
+| TMS integration | Sandbox polling and idempotent reschedule, address, prepaid, return, and opt-out writes. |
+| Ops desk | Queue filters, history, takeover, and rescue metrics. |
+| Speech | Bundled reminder and simulated two-way calls on the reviewer deployment. |
+| Evaluation | Exact evaluator routes behind `EVAL_HOOKS`, plus offline replay and synthetic live checks. |
+| Next pilot step | Validate live courier outcomes and add an outbound customer channel. |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the request flow, data model, and trade-offs.
+
 ## Run locally
 
 Use Python 3.11+ from the repo root. The following starts a sandbox evaluation
@@ -56,28 +76,19 @@ Set `AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION=ap-south-1` in the private
 remove the AWS token and restart with `GEMINI_API_KEY` and `GEMINI_MODEL`.
 With neither credential, the app uses the offline baseline.
 
-The desk shows the configured provider and, for Bedrock, attempts and tokens
-reported for validated decisions. Qwen3 Next caps the base prompt and input at 4096 bytes before native tool
-schemas and message formatting, with 96 output tokens per attempt. The live SQLite database keeps
-hashed prompt keys and typed decisions for reuse. Each database allows 110
-attempts including failures. Recreating a database resets this limit. This
-is a pilot allowance, not an AWS account spending cap. The replay has its
-own separate limit. Cache hits also appear as Bedrock decisions in the timeline.
-Timeouts, quota exhaustion and
-invalid model outputs transfer the conversation to ops without authorizing a write.
+The desk shows the provider, recorded attempts and reported tokens. The live
+Bedrock request is capped at 8,192 serialized bytes and 220 output tokens.
+SQLite reserves up to 500 uncached runs per database by default, including
+failed runs. Each reservation permits up to three upstream attempts.
+Cache hits reuse validated decisions without another model call. An exhausted
+allowance or unavailable model transfers the conversation to ops.
 
-The live Bedrock node receives a vocabulary-filtered message, failure reason,
-language, weekday, pending state and the two most recent masked exchanges.
-The desk persists that context in SQLite. Each turn selects one typed tool in
-`agent/tools.py`. The model can answer a delivery question in its own words,
-clarify ambiguity, propose an action or involve an operator. The app validates
-the arguments and requires fresh consent after a conversational aside. No raw transcript, customer record, AWB or TMS credentials
-are included. Address details, STOP and explicit confirmations stay local.
-Unknown words are masked, so uncommon phrasing may need clarification. Use
-synthetic data on the free tier. Keep production data out until privacy review.
-Openings, confirmations and write status use approved multilingual wording.
-The model has no write tools. Generated text is screened for unsafe claims.
-The screening and language detection can miss unfamiliar phrasing.
+The model receives the masked current message, safe parcel status and up to
+six recent masked turns. Explicit new requests supersede prior proposals.
+Typed tools propose changes or answer questions. Local code validates the
+proposal, requires fresh confirmation and performs the write. Address form
+fields, credentials, raw transcripts and contact details stay outside model
+requests. Use synthetic data for the reviewer demo.
 
 Run `PYTHONPATH=src python -m scripts.dialogue_scenarios --live` to test the
 deployed reasoning path against six synthetic multi-turn scenarios. This uses
@@ -211,3 +222,10 @@ active future delivery request, open **Customer chat**, send “Kal subah bhejo�
 and check the proposed date and slot before replying “haan”. Return to the desk
 and check the timeline for the TMS result. **Take over** pauses automation
 for manual replies. **Resume assistant** returns control to the agent.
+
+
+## AI usage log
+
+- Codex assisted with implementation, regression tests, documentation, release integration, and deployment troubleshooting.
+- The running pilot uses Amazon Bedrock for masked conversation decisions, with optional Gemini fallback. Local code controls confirmation and TMS writes.
+- Verification includes pytest, Node VAD tests, synthetic TMS calls, and Playwright checks for Hindi and Tamil prompts and rescheduling.
