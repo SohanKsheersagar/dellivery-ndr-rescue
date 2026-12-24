@@ -41,8 +41,8 @@ async def test_interpret_normalizes_subject_intents(subject, expected_intent):
     assert any(expected_intent in e["event"] for e in c.timeline)
 
 
-def test_prompt_v6_and_live_rules():
-    assert PROMPT_VERSION == "v6"
+def test_prompt_v7_and_live_rules():
+    assert PROMPT_VERSION == "v7"
     assert "if phase is confirming and the latest message is off-topic" in LIVE
     assert "parcel.cod_amount" in LIVE
     assert "day_offset" in LIVE and "null" in LIVE and "6 pm" in LIVE
@@ -148,4 +148,6 @@ def test_definitions_strip_redundant_titles_and_messages_adds_guidance():
         "message": "Are you a bot or human?",
     }))
     payload = json.loads(turns[-1]["content"])
-    assert "guidance" in payload and "do not copy" in payload["guidance"]
+    assert [turn["role"] for turn in turns] == ["system", "user"]
+    assert payload["recent"][0]["answered"] == "I am Dellivery's virtual assistant."
+    assert payload["message"] == "Are you a bot or human?"

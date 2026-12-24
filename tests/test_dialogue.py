@@ -55,7 +55,10 @@ async def test_persistent_context_and_no_consent_after_aside(tmp_path):
             if i == 1:
                 assert "virtual" in answer and c.language == "hinglish"
             if i == 2:
-                assert prompts[-1][-3]["content"] == "kon ho app?"
+                payload = json.loads(prompts[-1][-1]["content"])
+                assert [entry["role"] for entry in prompts[-1]] == ["system", "user"]
+                assert payload["recent"][-1]["asked"] == "kon ho app?"
+                assert payload["message"] == "What are you speaking dude?"
                 assert "Sorry" in answer and c.language == "en"
                 assert c.pending.date == "2026-12-22"
                 await desk.receive(c, "yes")

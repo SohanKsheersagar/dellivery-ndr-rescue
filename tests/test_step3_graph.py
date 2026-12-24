@@ -52,7 +52,7 @@ def test_grounded_numbers_and_write_claims():
 
 
 def test_dialogue_context_keeps_six_turns_and_version():
-    assert PROMPT_VERSION == "v6"
+    assert PROMPT_VERSION == "v7"
     c = Conversation("id", "awb")
     for ch in "abcdefgh":
         remember(c, f"q{ch}", Decision(language="en", intent="out_of_scope", answer=f"Decline {ch}"))
