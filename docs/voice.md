@@ -28,11 +28,10 @@ with Python Playwright and Chrome installed.
 
 Use only synthetic shipments. This opt-in feature runs separately from the timed
 reminder. A reviewer opens an active shipment in the desk and selects **Simulate
-voice call**, then **Answer**. Choose **Speak**, allow microphone access, say
-“Please deliver tomorrow in the evening” and choose **Finish speaking**.
-Review the [draft transcript](browser/transcription.png), correct it if needed
-and press **Send** to hear the [agent response](browser/call.png). The simulation
-uses the actual sandbox chat. Sending a confirmation can change the sandbox
+voice call**, then **Answer**. Allow microphone access and say “Please deliver
+tomorrow in the evening” after the greeting. A pause triggers transcription
+and sends the recognized text to the simulated chat. Use the text box for an
+exact correction. Sending a confirmation can change the sandbox
 shipment. No phone is dialed. The call ends on takeover, opt-out, closure or
 when the tab is hidden. The final outcome remains visible in chat.
 
