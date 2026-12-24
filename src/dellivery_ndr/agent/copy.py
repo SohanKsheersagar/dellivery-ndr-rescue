@@ -6,8 +6,8 @@ COPY = {
     "CUSTOMER_NOT_REACHABLE": (
         "I can help arrange another delivery. When would be a good time to try again?",
         "Kya main dobara delivery ke liye aapka pasandida time le sakti hoon?",
-        "हम आपका पार्सल दोबारा कब ला सकते हैं?",
-        "மீண்டும் டெலிவரி செய்ய உதவ முடியும். பார்சலை எப்போது கொண்டு வரலாம்?",
+        "हम दोबारा कब आएँ?",
+        "மீண்டும் எப்போது கொண்டு வரலாம்?",
     ),
     "FUTURE_DELIVERY_REQUESTED": (
         "I can help reschedule it. What day and time work for you?",
@@ -111,26 +111,26 @@ COPY = {
     "confirm_reattempt": (
         "Try delivery again on {date}, {slot}? Reply yes to confirm.",
         "{date} ko {slot} delivery dobara karein? Confirm karne ke liye haan likhiye.",
-        "{date} को {slot} फिर से डिलीवरी करें? पुष्टि के लिए हाँ लिखें।",
-        "{date} அன்று {slot} மீண்டும் கொண்டு வரவா? உறுதிப்படுத்த ஆம் எனப் பதிலளிக்கவும்.",
+        "{date} को {slot} फिर से डिलीवरी करें? पुष्टि के लिए ‘हाँ’ में जवाब दें।",
+        "{date} அன்று {slot} மீண்டும் கொண்டு வரவா? உறுதி செய்ய ‘ஆம்’ என்று பதிலளியுங்கள்.",
     ),
     "confirm_address_update": (
         "Update the address to {address}? Reply yes to confirm.",
         "Pata {address} kar dein? Confirm karne ke liye haan likhiye.",
-        "पता बदलकर {address} कर दें? पुष्टि के लिए हाँ लिखें।",
-        "முகவரியை {address} என மாற்றவா? உறுதிப்படுத்த ஆம் எனப் பதிலளிக்கவும்.",
+        "पता बदलकर {address} कर दें? पुष्टि के लिए ‘हाँ’ में जवाब दें।",
+        "முகவரியை {address} என மாற்றவா? உறுதி செய்ய ‘ஆம்’ என்று பதிலளியுங்கள்.",
     ),
     "confirm_prepaid": (
         "Switch from cash to prepaid and request a payment link? Reply yes to confirm.",
         "Cash ki jagah prepaid karein aur payment link mangayein? Haan likh kar confirm karein.",
-        "नकद की जगह ऑनलाइन भुगतान का लिंक मँगाएँ? पुष्टि के लिए हाँ लिखें।",
-        "பணத்துக்குப் பதிலாக ஆன்லைன் கட்டண இணைப்பைக் கோரவா? உறுதிப்படுத்த ஆம் எனப் பதிலளிக்கவும்.",
+        "नकद की जगह ऑनलाइन भुगतान का लिंक मँगाएँ? पुष्टि के लिए ‘हाँ’ में जवाब दें।",
+        "பணத்துக்குப் பதிலாக ஆன்லைன் கட்டண இணைப்பைக் கோரவா? உறுதி செய்ய ‘ஆம்’ என்று பதிலளியுங்கள்.",
     ),
     "confirm_rto": (
         "Return this parcel to the sender? Reply yes to confirm.",
         "Parcel wapas bhej dein? Haan likh kar confirm karein.",
-        "पार्सल वापस भेज दें? पुष्टि के लिए हाँ लिखें।",
-        "பார்சலைத் திருப்பி அனுப்பவா? உறுதிப்படுத்த ஆம் எனப் பதிலளிக்கவும்.",
+        "पार्सल वापस भेज दें? पुष्टि के लिए ‘हाँ’ में जवाब दें।",
+        "பார்சலைத் திருப்பி அனுப்பவா? உறுதி செய்ய ‘ஆம்’ என்று பதிலளியுங்கள்.",
     ),
     "reminder": (
         "A quick reminder about your Dellivery parcel. Please reply to the message above.",

@@ -6,17 +6,17 @@ from dellivery_ndr.types import Conversation, Language, OutcomeAction, ReasonCod
 
 
 @pytest.mark.parametrize("reason", ReasonCode)
-@pytest.mark.parametrize(("language", "greeting", "missed_delivery"), [
-    (Language.EN, "Hi!", "We couldn't deliver your parcel."),
-    (Language.HINGLISH, "Hi!", "Aapka parcel deliver nahi ho paaya."),
-    (Language.HI, "नमस्ते!", "आपका पार्सल नहीं पहुँच पाया।"),
-    (Language.TA, "வணக்கம்!", "உங்கள் டெலிவரி நிறைவடையவில்லை."),
+@pytest.mark.parametrize(("language", "greeting", "brand", "missed_delivery"), [
+    (Language.EN, "Hi!", "Dellivery", "We couldn't deliver your parcel."),
+    (Language.HINGLISH, "Hi!", "Dellivery", "Aapka parcel deliver nahi ho paaya."),
+    (Language.HI, "नमस्ते!", "डेलिवरी", "आपका पैकेट इस बार नहीं पहुँच पाया।"),
+    (Language.TA, "வணக்கம்!", "டெல்லிவரி", "உங்கள் பார்சலை இந்த முறை கொடுக்க முடியவில்லை."),
 ])
-def test_opening_introduces_assistant_and_asks_one_question(reason, language, greeting, missed_delivery):
+def test_opening_introduces_assistant_and_asks_one_question(reason, language, greeting, brand, missed_delivery):
     text = opening(Conversation("id", "awb", reason=reason, language=language))
 
     assert text.startswith(greeting + " ") and text.count(greeting) == 1
-    assert text.count("Dellivery") == 1 and missed_delivery in text
+    assert text.count(brand) == 1 and missed_delivery in text
     assert text.endswith("?") and text.count("?") == 1
 
 
