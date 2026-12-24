@@ -5,7 +5,7 @@ const languages = new Map([
 ]);
 const storagePrefix = "dellivery:voice:";
 
-function ring() {
+export function ring() {
   if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
   let context;
   try {

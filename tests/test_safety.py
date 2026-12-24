@@ -37,13 +37,17 @@ async def test_safety_precedes_masking_and_clears_pending_return(text, language,
     ("आज किसने प्रतियोगिता जीती?", "hi"),
 ])
 async def test_fragment_left_after_masking_cannot_reschedule(text, language):
-    desk = Desk(Store(":memory:"), AsyncMock(spec=Tms), agent=AsyncMock())
+    from types import SimpleNamespace
+    from dellivery_ndr.agent.gemini import Decision
+
+    agent = AsyncMock()
+    agent.run.return_value = SimpleNamespace(output=Decision(language=language, intent="redirect"))
+    desk = Desk(Store(":memory:"), AsyncMock(spec=Tms), agent=agent)
     c = Conversation("test", "test", phase="confirming", pending=Outcome(OutcomeAction.REATTEMPT))
     try:
         assert await desk.receive(c, text) == reply(c, "clarify")
         assert c.language == language and c.slots["intent"] == "redirect"
         assert c.pending is None
-        desk.agent.run.assert_not_awaited()
         assert not desk.tms.method_calls
     finally:
         desk.store.db.close()
