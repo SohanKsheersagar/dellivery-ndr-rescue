@@ -4,8 +4,8 @@ GREETING = ("Hi! ", "Hi! ", "नमस्ते! ", "வணக்கம்! ")
 OPENING_INTRO = (
     "I'm Dellivery’s virtual assistant. We couldn't deliver your parcel. ",
     "Main Dellivery ki virtual assistant hoon. Aapka parcel deliver nahi ho paaya. ",
-    "मैं Dellivery की वर्चुअल असिस्टेंट हूँ। आपका पार्सल नहीं पहुँच पाया। ",
-    "நான் Dellivery-யின் டெலிவரி உதவியாளர். உங்கள் டெலிவரி நிறைவடையவில்லை. ",
+    "मैं डेलिवरी की डिजिटल सहायक हूँ। आपका पैकेट इस बार नहीं पहुँच पाया। ",
+    "நான் டெல்லிவரி நிறுவனத்தின் உதவியாளர். உங்கள் பார்சலை இந்த முறை கொடுக்க முடியவில்லை. ",
 )
 WARM = {
     "opening": ("Hi there! ", "Namaste! ", "नमस्ते! ", "வணக்கம்! "),
